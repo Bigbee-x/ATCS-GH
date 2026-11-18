@@ -3,7 +3,7 @@ extends RefCounted
 ## poles with a galvanised cross-arm on V-braces and brown pin insulators carrying
 ## three medium-voltage phases, an aerial bundled low-voltage cable lower down,
 ## catenary sag on every span, a pole-mounted transformer on every third pole and
-## a stay wire at each end of a run. Shared by both scenes.
+## a stay wire at each end of a run.
 const G = preload("res://scripts/PropGeometry.gd")
 const HEIGHT := 7.4
 const ARM := 0.78      # outer phases sit this far either side of the pole

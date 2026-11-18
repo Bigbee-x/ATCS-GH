@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Flight overlay shared by both scenes.
+## Flight overlay for the corridor drone.
 ##
 ##   • NAVIGATION MAP (bottom left). Heading-up: the way the drone faces is
 ##     always up. It draws the real roads, buildings and junctions around the
@@ -54,7 +54,6 @@ var _help_open: bool = false
 var _help_close_ms: int = 0
 var _flight_panels: Array[Control] = []
 var _paused: bool = false
-var _corridor: bool = false
 var _loaded: bool = false
 var _junctions: Array = []
 var _last_text_ms: int = -1000
@@ -91,9 +90,8 @@ func update_flight(data: Dictionary) -> void:
 	var now: int = Time.get_ticks_msec()
 	var delta: float = 0.0 if _last_frame_ms < 0 else clampf((now - _last_frame_ms) / 1000.0, 0.0, 0.25)
 	_last_frame_ms = now
-	var corridor: bool = bool(data.get("corridor", false))
-	if not _loaded or corridor != _corridor:
-		_load(corridor)
+	if not _loaded:
+		_load()
 	_paused = bool(data.get("paused", false))
 	for panel in _flight_panels:
 		panel.visible = not _paused
@@ -142,16 +140,15 @@ func place_text(at: Vector3) -> Array:
 	var bearing: float = fposmod(rad_to_deg(atan2(-offset.x, offset.y)), 360.0)
 	return ["%s %s of %s" % [_distance(best_distance), _direction_word(bearing), best.id], best.name]
 
-func _load(corridor: bool) -> void:
-	_corridor = corridor
+func _load() -> void:
 	_loaded = true
-	var names: Array = preload("res://scripts/CorridorHUD.gd").NAMES if corridor else ["Achimota / Neoplan"]
+	var names: Array = preload("res://scripts/CorridorHUD.gd").NAMES
 	_junctions.clear()
 	for j in range(names.size()):
-		var centre: Vector3 = Net.center(j, corridor)
+		var centre: Vector3 = Net.center(j)
 		_junctions.append({"id": "J%d" % j, "name": names[j], "at": Vector2(centre.x, centre.z)})
 	var drone: Node = get_parent()
-	_map.load_scene(drone.get_parent() if drone else null, corridor, _junctions)
+	_map.load_scene(drone.get_parent() if drone else null, _junctions)
 
 func _update_alert(data: Dictionary, now: int) -> void:
 	var message: String = ""
@@ -425,14 +422,14 @@ class NavigationMap extends Control:
 	func building_count() -> int:
 		return _buildings.size()
 
-	func load_scene(scene: Node, corridor: bool, junctions: Array) -> void:
+	func load_scene(scene: Node, junctions: Array) -> void:
 		_junctions = junctions
 		_roads.clear()
 		_junction_shapes.clear()
 		_streets.clear()
 		_buildings.clear()
 		_areas.clear()
-		var data: Dictionary = Net.data(corridor)
+		var data: Dictionary = Net.data()
 		for edge in data.edges:
 			if edge.kind != "road":
 				continue
@@ -440,7 +437,7 @@ class NavigationMap extends Control:
 				if lane.pedestrian:
 					continue
 				# Only the drawn window of each approach, as in the 3D scene.
-				var shape: Array = Net.clip_shape(lane.shape, corridor)
+				var shape: Array = Net.clip_shape(lane.shape)
 				if shape.size() < 2:
 					continue
 				var points := PackedVector2Array()
@@ -459,15 +456,14 @@ class NavigationMap extends Control:
 			if kit:
 				for use: Dictionary in kit.get("land_uses"):
 					_buildings.append(_footprint(use))
-		if corridor:
-			var town = preload("res://scripts/CityDistrictBuilder.gd")
-			for street in town.streets():
-				var a: Vector3 = street.a
-				var b: Vector3 = street.b
-				var earth: bool = absf(b.x - a.x) > 1.0 and a.z in town.LATERITE_LANES
-				_streets.append({"a": Vector2(a.x, a.z), "b": Vector2(b.x, b.z),
-					"width": 5.2 if earth else 6.0, "color": EARTH_LANE if earth else STREET})
-			_areas.append({"rect": preload("res://scripts/AirportLayout.gd").SITE, "color": Color("1d2a21"), "label": "Airport"})
+		var town = preload("res://scripts/CityDistrictBuilder.gd")
+		for street in town.streets():
+			var a: Vector3 = street.a
+			var b: Vector3 = street.b
+			var earth: bool = absf(b.x - a.x) > 1.0 and a.z in town.LATERITE_LANES
+			_streets.append({"a": Vector2(a.x, a.z), "b": Vector2(b.x, b.z),
+				"width": 5.2 if earth else 6.0, "color": EARTH_LANE if earth else STREET})
+		_areas.append({"rect": preload("res://scripts/AirportLayout.gd").SITE, "color": Color("1d2a21"), "label": "Airport"})
 
 	static func _footprint(use: Dictionary) -> Rect2:
 		var facing: Vector3 = use.facing

@@ -1,7 +1,7 @@
 # Corridor control interface — 16 November 2026
 
 The active corridor scene now uses `visualizer/scripts/CorridorHUD.gd`.
-`UI.gd` remains the retired single-junction interface for historical compatibility.
+The single-junction interface (`UI.gd`) was removed with that scene on 18 November 2026.
 The Valiborn interface palette is monochrome with an orange accent; the launcher
 and drone instruments use the same palette. Physical traffic-light colours are
 unchanged.

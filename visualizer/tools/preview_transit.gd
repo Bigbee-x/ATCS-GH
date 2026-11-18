@@ -5,8 +5,7 @@ func _initialize() -> void:
 	call_deferred("_capture")
 func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
-	var corridor: bool = args[0] == "corridor_station"
-	var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	root.add_child(scene)
 	current_scene = scene
@@ -21,20 +20,21 @@ func _capture() -> void:
 	var stations: Node3D = scene.get_node("TrotroStationManager")
 	var camera: Camera3D = scene.get_node("IsometricCamera")
 	camera.fov = 46
+	# Frame the first trotro station; its loading bay sits on the station's side.
+	var spec: Dictionary = preload("res://scripts/TransitLayout.gd").stations()[0]
+	var bay := Vector3(float(spec.bay_x), 0.9, float(spec.z))
+	var side: float = signf(float(spec.side))
 	if args[0] == "fleet":
 		for i in range(3):
-			vehicles.call("_spawn_vehicle","car_show_%d" % i,Vector3(-1.8+i*1.7,0.35,19),PI,"car")
-		camera.position = Vector3(-1.5,1.65,22.8)
-		camera.look_at(Vector3(0,0.45,19))
+			vehicles.call("_spawn_vehicle","car_show_%d" % i,Vector3(-4.0+i*2.6,0.35,40),PI,"car")
+		camera.position = Vector3(-2.0,1.9,48.0)
+		camera.look_at(Vector3(-1.4,0.6,40))
 	else:
-		camera.position = Vector3(1.5,3.6,30.5)
-		camera.look_at(Vector3(-6.0,0.9,23.0))
+		camera.position = bay + Vector3(-side * 9.0, 4.3, 16.0)
+		camera.look_at(bay)
 		if args[0] == "pickup":
-			camera.position = Vector3(-4.2,1.75,27.4)
-			camera.look_at(Vector3(-3.1,0.65,23.2))
-	if corridor:
-		camera.position = Vector3(-2, 5.2, -13)
-		camera.look_at(Vector3(6, 0.9, -23))
+			camera.position = bay + Vector3(-side * 5.0, 1.6, 9.0)
+			camera.look_at(bay + Vector3(0, -0.3, 0))
 	var replay: Array = []
 	if args.size() > 2:
 		if not FileAccess.file_exists(args[2]):

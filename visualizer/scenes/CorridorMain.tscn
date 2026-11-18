@@ -94,18 +94,15 @@ script = ExtResource("12_clouds")
 
 [node name="EnvironmentBuilder" type="Node3D" parent="."]
 script = ExtResource("9_env")
-corridor_mode = true
 
 [node name="ResidentialTrafficManager" type="Node3D" parent="."]
 script = ExtResource("11_restraffic")
-corridor_mode = true
 
 [node name="SensorBuilder" type="Node3D" parent="."]
 script = ExtResource("14_sensors")
 
 [node name="DroneController" type="CharacterBody3D" parent="."]
 script = ExtResource("13_drone")
-corridor_mode = true
 
 [node name="BillboardBuilder" type="Node3D" parent="."]
 script = ExtResource("15_billboards")
@@ -125,4 +122,3 @@ script = ExtResource("5_ui")
 
 [node name="TrotroStationManager" type="Node3D" parent="."]
 script = ExtResource("station_manager")
-corridor_mode = true

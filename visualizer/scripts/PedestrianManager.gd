@@ -3,14 +3,12 @@ var playback_clock: RefCounted
 ## Pedestrians as SUMO reports them, on footways and crossings.
 ##
 ## Positions arrive in vehicle_update packets and play back on the vehicles'
-## snapshot clock. There are no decorative walkers: both metric scenes draw only
-## SUMO's pedestrians, so what walks is what the simulation and controller see.
+## snapshot clock. There are no decorative walkers: the scene draws only SUMO's
+## pedestrians, so what walks is what the simulation and controller see.
 
 const Layout = preload("res://scripts/TrafficLayout.gd")
 const Actor = preload("res://scripts/PedestrianActor.gd")
 var _rng := RandomNumberGenerator.new()
-
-var corridor_mode: bool = false
 
 # ── SUMO pedestrians (footways and crossings) ─────────────────────────────────
 # pid (String) → {node: Node3D, target_pos: Vector3, snaps: Array, phase: float}
@@ -32,13 +30,6 @@ var _pedestrians_enabled: bool = true
 # ═══════════════════════════════════════════════════════════════════════════════
 # LIFECYCLE
 # ═══════════════════════════════════════════════════════════════════════════════
-
-func set_corridor_mode(enabled: bool) -> void:
-	corridor_mode = enabled
-	if enabled:
-		print("[PedestrianManager] Corridor mode enabled")
-		respawn()
-
 
 func set_pedestrians_enabled(enabled: bool) -> void:
 	## Toggle the SUMO pedestrians on/off.
@@ -130,11 +121,11 @@ static func _sample_ped_snaps(snaps: Array, rt: float) -> Vector3:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 func update_crossing_pedestrians(ped_list: Array, sim_time: float = -1.0) -> void:
-	## Called from Main.gd when server sends pedestrian data.
+	## Called from CorridorMain.gd when the server sends pedestrian data.
 	## ped_list: Array of {id, x, y, speed, angle, edge}
 	## sim_time: the packet's authoritative timestamp (−1 = unstamped → legacy lerp).
 	##
-	## Both scenes render actual SUMO pedestrians on sidewalks and crossings.
+	## Only actual SUMO pedestrians are drawn, on sidewalks and crossings.
 	if not _pedestrians_enabled:
 		return
 
@@ -155,7 +146,7 @@ func update_crossing_pedestrians(ped_list: Array, sim_time: float = -1.0) -> voi
 		if _crossing_peds.has(pid):
 			_crossing_peds[pid].erase("retire_at")
 
-		var target_pos := Layout.pedestrian(ped_data, corridor_mode)
+		var target_pos := Layout.pedestrian(ped_data)
 
 		if _crossing_peds.has(pid):
 			# Update existing crossing pedestrian

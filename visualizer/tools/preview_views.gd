@@ -1,6 +1,6 @@
 extends SceneTree
-## Several camera views of an assembled scene in one launch; no SUMO is started.
-## -- corridor|single /absolute/out_dir hour weather name=px,py,pz>lx,ly,lz[@fov] ...
+## Several camera views of the corridor scene in one launch; no SUMO is started.
+## -- /absolute/out_dir hour weather name=px,py,pz>lx,ly,lz[@fov] ...
 ## A recorded crossing replay, when present, supplies parked-up traffic.
 
 func _initialize() -> void:
@@ -8,12 +8,11 @@ func _initialize() -> void:
 
 func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() < 5 or DisplayServer.get_name() == "headless":
-		push_error("Use a rendering display: corridor|single /abs/out_dir hour weather name=px,py,pz>lx,ly,lz[@fov] ...")
+	if args.size() < 4 or DisplayServer.get_name() == "headless":
+		push_error("Use a rendering display: /abs/out_dir hour weather name=px,py,pz>lx,ly,lz[@fov] ...")
 		quit(1)
 		return
-	var corridor: bool = args[0] == "corridor"
-	var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	root.add_child(scene)
 	current_scene = scene
@@ -24,16 +23,16 @@ func _capture() -> void:
 	scene.get_node("UI").hide()
 	scene.get_node("WebSocketClient").set_process(false)
 	await process_frame
-	var replay_path := "/private/tmp/crossing-replay-%s.json" % ("corridor" if corridor else "single")
+	var replay_path := "/private/tmp/crossing-replay-corridor.json"
 	if FileAccess.file_exists(replay_path):
 		var replay: Array = JSON.parse_string(FileAccess.get_file_as_string(replay_path))
 		var packet: Dictionary = replay[-1]
 		scene.get_node("VehicleManager").update_vehicles(packet)
 		if scene.get("signal_playback") != null:
 			scene.signal_playback.feed(packet)
-	scene.get_node("TimeOfDayManager").set_time(float(args[2]))
+	scene.get_node("TimeOfDayManager").set_time(float(args[1]))
 	var weather: Node = scene.get_node("WeatherManager")
-	weather.set_weather(int(args[3]))
+	weather.set_weather(int(args[2]))
 	for i in range(180):
 		weather._lerp_mods_toward_target(0.2)
 		weather._update_surface_water(0.2)
@@ -41,7 +40,7 @@ func _capture() -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.far = 2600.0
 	var result: int = OK
-	for i in range(4, args.size()):
+	for i in range(3, args.size()):
 		var spec: String = args[i]
 		var view_name: String = spec.get_slice("=", 0)
 		var body: String = spec.get_slice("=", 1)
@@ -55,10 +54,10 @@ func _capture() -> void:
 		camera.position = from
 		var up := Vector3.RIGHT if absf(from.x - to.x) + absf(from.z - to.z) < 0.01 else Vector3.UP
 		camera.look_at(to, up)
-		for frame in range(70 if i == 4 else 24):
+		for frame in range(70 if i == 3 else 24):
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var path := args[1].path_join(view_name + ".png")
+		var path := args[0].path_join(view_name + ".png")
 		result = maxi(result, root.get_texture().get_image().save_png(path))
 		print("CAPTURE ", path, " draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			" primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),

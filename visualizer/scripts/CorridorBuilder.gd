@@ -150,54 +150,39 @@ func _build_lane_overlays() -> void:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# PUBLIC API — called by Main.gd when state_update arrives
+# PUBLIC API — called by CorridorMain.gd when state_update arrives
 # ═════════════════════════════════════════════════════════════════════════════
 
 func update_lights(data: Dictionary) -> void:
-	## Update traffic light colors for all junctions.
-	## Corridor mode: phases come from data.junctions.{J0,J1,J2}
-	## Fallback: single-junction mode uses data.phase
+	## Update traffic light colors for all junctions; phases come from
+	## data.junctions.{J0,J1,J2}.
 	var junctions_data: Dictionary = data.get("junctions", {})
-
-	if junctions_data.size() > 0:
-		# Corridor mode: per-junction phases
-		for jid in JUNCTION_IDS:
-			if junctions_data.has(jid):
-				var jdata: Dictionary = junctions_data[jid]
-				var phase: int = jdata.get("phase", 0)
-				_emergency_active[jid] = jdata.get("emergency", {}).get("active", false)
-				if _peds.has(jid):
-					_peds[jid].update(jdata, data.get("pedestrians", []))
-				if jdata.has("signals"):
-					for arm in jdata.signals:
-						_set_light(jid, arm, jdata.signals[arm].main)
-						_set_arrow(jid, arm, jdata.signals[arm].arrow)
-				else:
-					_update_junction_lights(jid, phase)
-	else:
-		# Fallback: single-junction mode (use J0)
-		var phase: int = data.get("phase", 0)
-		_emergency_active["J0"] = data.get("emergency", {}).get("active", false)
-		_update_junction_lights("J0", phase)
-		if _peds.has("J0"):
-			_peds["J0"].update(data, data.get("pedestrians", []))
+	for jid in JUNCTION_IDS:
+		if junctions_data.has(jid):
+			var jdata: Dictionary = junctions_data[jid]
+			var phase: int = jdata.get("phase", 0)
+			_emergency_active[jid] = jdata.get("emergency", {}).get("active", false)
+			if _peds.has(jid):
+				_peds[jid].update(jdata, data.get("pedestrians", []))
+			if jdata.has("signals"):
+				for arm in jdata.signals:
+					_set_light(jid, arm, jdata.signals[arm].main)
+					_set_arrow(jid, arm, jdata.signals[arm].arrow)
+			else:
+				_update_junction_lights(jid, phase)
 
 
 func update_lane_overlays(data: Dictionary) -> void:
-	## Update lane overlay colors based on per-lane queue data.
-	## In corridor mode, lane_data comes from data.junctions.{J0,J1,J2}.lane_data
+	## Update lane overlay colors based on per-lane queue data, which comes
+	## from data.junctions.{J0,J1,J2}.lane_data.
 	var junctions_data: Dictionary = data.get("junctions", {})
 
 	# Merge all junction lane_data into one flat dict
 	var all_lane_data: Dictionary = {}
-	if junctions_data.size() > 0:
-		for jid in JUNCTION_IDS:
-			if junctions_data.has(jid):
-				var jld: Dictionary = junctions_data[jid].get("lane_data", {})
-				all_lane_data.merge(jld)
-	else:
-		# Fallback: single-junction format
-		all_lane_data = data.get("lane_data", {})
+	for jid in JUNCTION_IDS:
+		if junctions_data.has(jid):
+			var jld: Dictionary = junctions_data[jid].get("lane_data", {})
+			all_lane_data.merge(jld)
 
 	if all_lane_data.is_empty():
 		return
@@ -313,13 +298,13 @@ func _build_traffic_lights(jid: String, center_z: float) -> void:
 		head["pole"] = Signals.repeater(pole, 3.35)
 		_lights[jid][approach] = head
 	# Far-side through head + left arrow for each approach, on the pole at its
-	# far-left corner (see Intersection.gd); same channel as the approach's heads.
+	# far-left corner; same channel as the approach's heads.
 	var served_by: Dictionary = {"north": "south", "south": "north", "east": "west", "west": "east"}
 	for approach in configs:
 		var host: Node3D = get_node("TL_%s_%s" % [jid, approach])
 		_lights[jid][served_by[approach]]["far"] = Signals.far_side(host, 3.35)
-	# Two pedestrian heads per corner pole, live from this junction's crossings
-	# (see Intersection.gd for the layout).
+	# Two pedestrian heads per corner pole, one per crossing at that corner, live
+	# from this junction's crossings.
 	var peds := PedSignals.new()
 	peds.name = "PedestrianSignals_%s" % jid
 	peds.junction = jid
@@ -400,7 +385,7 @@ func _set_arrow(jid: String, approach: String, is_on: bool) -> void:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# STREET FURNITURE — sodium lamps + utility poles (ported from Intersection.gd)
+# STREET FURNITURE — sodium lamps + utility poles
 # ═════════════════════════════════════════════════════════════════════════════
 
 func _build_street_lights() -> void:
@@ -417,7 +402,7 @@ func _build_street_lights() -> void:
 				_add_street_lamp(at,-outward)
 
 func _in_station_plot(at: Vector3) -> bool:
-	for spec in Transit.stations(true):
+	for spec in Transit.stations():
 		if Transit.plot(spec).grow(1.0).has_point(Vector2(at.x, at.z)):
 			return true
 	return false

@@ -2,7 +2,7 @@
 
 Open `http://127.0.0.1:5050/` after starting a simulation from Godot. The dashboard follows the latest running traffic server for this project. Training and evaluation CSV reports remain at `/analytics` and are not used to populate live metrics.
 
-The dashboard uses the same WebSocket packets as the 3D viewer. Both single-junction and corridor servers publish measured telemetry after each SUMO step, including a session ID, run ID, simulation timestamp and source. The display does not generate sample traffic, estimate missing counts, or substitute historical benchmark scores.
+The dashboard uses the same WebSocket packets as the 3D viewer. The corridor server publishes measured telemetry after each SUMO step, including a session ID, run ID, simulation timestamp and source. The display does not generate sample traffic, estimate missing counts, or substitute historical benchmark scores.
 
 ## What the numbers mean
 
@@ -36,4 +36,4 @@ node scripts/validate_dashboard_model.mjs
 node scripts/validate_live_dashboard.mjs
 ```
 
-The telemetry validation compares both production simulation streams against SUMO through 360 simulated seconds per mode, including intermediate vehicle updates. Browser validation requires a running dashboard and traffic server; see its command-line options for the URL and screenshot location.
+The telemetry validation compares the production corridor stream against SUMO through 360 simulated seconds, including intermediate vehicle updates. Browser validation requires a running dashboard and traffic server; see its command-line options for the URL and screenshot location.

@@ -1,29 +1,26 @@
 extends Node3D
 const FleetActor = preload("res://scripts/VehicleActor.gd")
-## Ambient residential traffic for the SE quadrant's internal street grid.
+## Ambient residential traffic on the corridor's south-east suburb street grid
+## (EnvironmentBuilder._corridor_residential, centred near x 58, z -95).
 ##
 ## Purely client-side — these cars never touch SUMO, never report metrics,
-## never queue at the main junction. They loop the residential network for
-## visual life.
+## never queue at a junction. They loop the suburb's streets for visual life.
 ##
-## Street layout (single-junction SE quadrant, mirrored into world via
-## QUAD_XS / QUAD_ZS = -1, matching EnvironmentBuilder.gd):
+## Street grid (world x/z):
 ##
-##                  (N, toward main road)
-##           ne1 ──────────── ne2            z_local = 5
+##           n1 ───────────── n2
 ##            │                │
-##    ww1 ── ix1 ── ── ── ── ix2 ── ee1      z_local = 38
+##    w1 ── ix1 ── ── ── ── ix2 ── e1
 ##            │                │
-##    ww2 ── ix3 ── ── ── ── ix4 ── ee2      z_local = 62
+##    w2 ── ix3 ── ── ── ── ix4 ── e2
 ##            │                │
-##           se1              se2            z_local = 85 (dead end)
+##           s1               s2
 ##
 ## Cars pick a random outgoing edge at each intersection (never U-turn unless
 ## forced by a dead end). Right-hand traffic → cars drive on the right of the
 ## centerline.
 
 # ── Tuning ──────────────────────────────────────────────────────────────────
-const NUM_CARS        : int   = 8
 const SPEED_MIN       : float = 1.0        # Godot u/sec (~16 km/h)
 const SPEED_MAX       : float = 1.6        # (~26 km/h)
 const LANE_OFFSET     : float = 0.6        # from centerline, right side
@@ -38,49 +35,35 @@ const CAR_COLORS: Array = [
 	Color(0.20, 0.50, 0.30),   # green
 ]
 
-# Quadrant mirror (must match EnvironmentBuilder.gd SE quadrant)
-const QUAD_XS : float = -1.0
-const QUAD_ZS : float = -1.0
 const CAR_Y   : float = 0.13             # undercarriage bottom rests on the 0.08-high asphalt slab
+const NUM_CARS: int = 12
 
-# ── Waypoint graph (local coords, pre-mirror) ──────────────────────────────
-# Interior intersections (4-way): ix1..ix4
-# Street endpoints (dead ends): ne*, se*, ww*, ee*
+# ── Waypoint graph (world x/z). Must match the street grid laid by
+# EnvironmentBuilder._corridor_residential for the south-east suburb.
+const GRID_OFFSET := Vector2(20, -63)
 var NODES: Dictionary = {
-	"ne1": Vector2(35,  5),  "ne2": Vector2(57,  5),
-	"se1": Vector2(35, 85),  "se2": Vector2(57, 85),
-	"ww1": Vector2( 5, 38),  "ww2": Vector2( 5, 62),
-	"ee1": Vector2(85, 38),  "ee2": Vector2(85, 62),
-	"ix1": Vector2(35, 38),  "ix2": Vector2(57, 38),
-	"ix3": Vector2(35, 62),  "ix4": Vector2(57, 62),
+	"ix1": Vector2(31, -39.5) + GRID_OFFSET, "ix2": Vector2(45, -39.5) + GRID_OFFSET,
+	"ix3": Vector2(31, -24.5) + GRID_OFFSET, "ix4": Vector2(45, -24.5) + GRID_OFFSET,
+	"n1": Vector2(31, -53) + GRID_OFFSET, "n2": Vector2(45, -53) + GRID_OFFSET,
+	"s1": Vector2(31, -11) + GRID_OFFSET, "s2": Vector2(45, -11) + GRID_OFFSET,
+	"w1": Vector2(18, -39.5) + GRID_OFFSET, "w2": Vector2(18, -24.5) + GRID_OFFSET,
+	"e1": Vector2(58, -39.5) + GRID_OFFSET, "e2": Vector2(58, -24.5) + GRID_OFFSET,
 }
 
 # Undirected adjacency
 var ADJ: Dictionary = {
-	"ne1": ["ix1"],
-	"ne2": ["ix2"],
-	"se1": ["ix3"],
-	"se2": ["ix4"],
-	"ww1": ["ix1"],
-	"ww2": ["ix3"],
-	"ee1": ["ix2"],
-	"ee2": ["ix4"],
-	"ix1": ["ne1", "ix3", "ww1", "ix2"],
-	"ix2": ["ne2", "ix4", "ix1", "ee1"],
-	"ix3": ["ix1", "se1", "ww2", "ix4"],
-	"ix4": ["ix2", "se2", "ix3", "ee2"],
+	"n1": ["ix1"], "n2": ["ix2"], "s1": ["ix3"], "s2": ["ix4"],
+	"w1": ["ix1"], "w2": ["ix3"], "e1": ["ix2"], "e2": ["ix4"],
+	"ix1": ["n1", "ix3", "w1", "ix2"],
+	"ix2": ["n2", "ix4", "ix1", "e1"],
+	"ix3": ["ix1", "s1", "w2", "ix4"],
+	"ix4": ["ix2", "s2", "ix3", "e2"],
 }
 
 # ── State ───────────────────────────────────────────────────────────────────
 var _cars: Array = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
-# Corridor mode: set true on the corridor scene's node to drive the corridor's
-# south +X residential suburb (world coords, no quadrant mirror) instead of the
-# single-junction SE quadrant.
-@export var corridor_mode: bool = false
-var _qx: float = QUAD_XS
-var _qz: float = QUAD_ZS
 var _num_cars: int = NUM_CARS
 
 
@@ -90,39 +73,8 @@ var _num_cars: int = NUM_CARS
 
 func _ready() -> void:
 	_rng.seed = 7341   # deterministic palette / starting positions
-	if corridor_mode:
-		_configure_corridor()
-	else:
-		for key in NODES: NODES[key] += Vector2(4,4)
 	_spawn_all()
 
-
-func _configure_corridor() -> void:
-	## Point the ambient cars at the corridor's south +X residential suburb
-	## (centre 38, −32). World coords, no quadrant mirror. Must match the street
-	## grid laid by EnvironmentBuilder._corridor_residential for that block.
-	_qx = 1.0
-	_qz = 1.0
-	_num_cars = 12
-	NODES = {
-		"ix1": Vector2(31, -39.5), "ix2": Vector2(45, -39.5),
-		"ix3": Vector2(31, -24.5), "ix4": Vector2(45, -24.5),
-		"n1": Vector2(31, -53), "n2": Vector2(45, -53),
-		"s1": Vector2(31, -11), "s2": Vector2(45, -11),
-		"w1": Vector2(18, -39.5), "w2": Vector2(18, -24.5),
-		"e1": Vector2(58, -39.5), "e2": Vector2(58, -24.5),
-	}
-	ADJ = {
-		"n1": ["ix1"], "n2": ["ix2"], "s1": ["ix3"], "s2": ["ix4"],
-		"w1": ["ix1"], "w2": ["ix3"], "e1": ["ix2"], "e2": ["ix4"],
-		"ix1": ["n1", "ix3", "w1", "ix2"],
-		"ix2": ["n2", "ix4", "ix1", "e1"],
-		"ix3": ["ix1", "s1", "w2", "ix4"],
-		"ix4": ["ix2", "s2", "ix3", "e2"],
-	}
-
-	for key in NODES:
-		NODES[key] += Vector2(20, -63)
 
 func _process(delta: float) -> void:
 	for car in _cars:
@@ -201,15 +153,14 @@ func _update_car_transform(car: Dictionary, snap_yaw: bool, delta: float = 0.0) 
 	var b: Vector2 = NODES[car["curr"]]
 	var local_pos: Vector2 = a.lerp(b, clampf(car["progress"], 0.0, 1.0))
 
-	# World pos (apply quadrant mirror)
-	var world_pos := Vector3(local_pos.x * _qx, CAR_Y, local_pos.y * _qz)
+	var world_pos := Vector3(local_pos.x, CAR_Y, local_pos.y)
 
 	# Edge direction in world space
 	var dir_local: Vector2 = (b - a)
 	if dir_local.length_squared() < 0.0001:
 		return
 	dir_local = dir_local.normalized()
-	var dir_world := Vector3(dir_local.x * _qx, 0.0, dir_local.y * _qz)
+	var dir_world := Vector3(dir_local.x, 0.0, dir_local.y)
 
 	# Right-hand lane offset (perpendicular to direction, on the right)
 	# right = forward × up  →  (dx, 0, dz) × (0, 1, 0) = (-dz, 0, dx)

@@ -5,7 +5,6 @@ const G = preload("res://scripts/PropGeometry.gd")
 const Surfaces = preload("res://scripts/StreetscapeMaterials.gd")
 const Person = preload("res://scripts/PedestrianActor.gd")
 const Fleet = preload("res://scripts/VehicleActor.gd")
-@export var corridor_mode: bool = false
 var _stations: Dictionary = {}
 var _passengers: Dictionary = {}
 var _lights: Array[OmniLight3D] = []
@@ -15,7 +14,7 @@ var _vehicle_manager: Node3D
 
 func _ready() -> void:
 	_vehicle_manager = get_parent().get_node("VehicleManager")
-	for spec in Layout.stations(corridor_mode):
+	for spec in Layout.stations():
 		_build_station(spec)
 	var clock: Node = get_parent().get_node("TimeOfDayManager")
 	clock.night_mode_changed.connect(_night)
@@ -77,7 +76,7 @@ func _build_station(spec: Dictionary) -> void:
 	parked.configure("trotro",int(abs(spec["z"])*7))
 	parked.position = Vector3(2.8,0.11,-2.1)
 	parked.rotation.y = -0.3
-	parked.set_metric_dimensions(preload("res://scripts/CorridorGeometry.gd").vehicle_size("trotro",corridor_mode))
+	parked.set_metric_dimensions(preload("res://scripts/CorridorGeometry.gd").vehicle_size("trotro"))
 	parked.position = Vector3(0.0,0.11,-2.5)
 	parked.rotation.y = PI/2
 	parked.set_destination(spec["destination"])

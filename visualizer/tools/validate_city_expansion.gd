@@ -65,7 +65,7 @@ func run() -> void:
 			check(not plot.intersects(Rect2(0,j*300-widths.z/2-1.5,1500,widths.z+3)),"Filling station occupies a west cross street or its footway")
 		for street in town.streets():
 			check(not plot.intersects(town.street_plot(street)),"Filling station blocks a local street")
-		for spec in signs.billboards(true):
+		for spec in signs.billboards():
 			check(not plot.intersects(signs.plot(spec)),"Filling station overlaps a billboard site")
 		for k in range(i+1,stations.size()):
 			check(not plot.intersects(stations[k]),"Filling stations overlap")

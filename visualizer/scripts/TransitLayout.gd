@@ -1,8 +1,8 @@
 extends RefCounted
 ## One shared layout consumed by Python stop scheduling and Godot scenery.
-static func stations(corridor: bool) -> Array:
+static func stations() -> Array:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/transit/stations.json"))
-	var result: Array = data["corridor" if corridor else "single"]
+	var result: Array = data["corridor"]
 	for spec in result:
 		var raw_y: float = float(spec.get("sumo_y",1510.4+spec.pos if spec.side < 0 else 1489.6-spec.pos))
 		spec.z = raw_y-1500.0
@@ -14,16 +14,13 @@ static func stations(corridor: bool) -> Array:
 	return result
 
 static func plot(spec: Dictionary) -> Rect2:
+	# Loading space, entry/exit driveways and the rear parking apron.
 	var outer: float = spec["road_half"] + spec["sidewalk"]
-	if spec.get("metric", false):
-		# Include loading space, entry/exit driveways and the rear parking apron.
-		return Rect2(outer if spec.side > 0 else -outer-10.0, spec.z-25.0, 10.0, 50.0)
-	var x: float = outer if spec["side"] > 0 else -outer - 8.0
-	return Rect2(x, spec["z"] - 7.0, 8.0, 14.0)
+	return Rect2(outer if spec.side > 0 else -outer-10.0, spec.z-25.0, 10.0, 50.0)
 
-static func conflicts(center: Vector3, corridor: bool) -> bool:
+static func conflicts(center: Vector3) -> bool:
 	var building := Rect2(center.x-3.6,center.z-3.6,7.2,7.2)
-	for spec in stations(corridor):
+	for spec in stations():
 		if plot(spec).intersects(building):
 			return true
 	return false

@@ -12,7 +12,6 @@ const JIDS := ["J0","J1","J2"]
 const NAMES := ["Achimota","Asylum Down","Nima / Tesano"]
 const ARMS := ["north","east","south","west"]
 const REASONS := {"dqn":"Policy decision", "balance_queue_pressure":"Balancing competing queues", "maintain_green_flow":"Keeping traffic flowing", "minimum_green":"Completing minimum green", "serve_waiting_approach":"Serving waiting traffic", "maximum_green":"Sharing green time", "empty_or_blocked_movement":"Serving an available exit", "no_serviceable_demand":"Waiting for demand or exit space", "manual_override":"Manual request applied"}
-var corridor_mode := true
 var selected_junction := "J0"
 var _data: Dictionary = {}
 var _history := {"J0":[],"J1":[],"J2":[]}
@@ -75,9 +74,6 @@ func _ready() -> void:
 	_refresh_cards()
 	_refresh_detail()
 	_refresh_connection()
-
-func set_corridor_mode(_enabled: bool) -> void:
-	corridor_mode = true
 
 func _build_top() -> void:
 	_top = _panel(self)

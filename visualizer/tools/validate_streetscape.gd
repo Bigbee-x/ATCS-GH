@@ -1,6 +1,6 @@
 extends SceneTree
 ## Run with Godot --headless --path visualizer --script res://tools/validate_streetscape.gd
-## Integration checks against the assembled scenes, not just the mesh helpers.
+## Integration checks against the assembled corridor scene, not just the mesh helpers.
 
 var failures: int = 0
 
@@ -14,44 +14,43 @@ func _check(condition: bool, message: String) -> void:
 
 func _validate() -> void:
 	_check_beam_endpoints()
-	for corridor in [false, true]:
-		var scene_path: String = "res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn"
-		var packed: PackedScene = load(scene_path)
-		if packed == null:
-			_check(false, "Scene failed to load: " + scene_path)
-			continue
-		var scene: Node3D = packed.instantiate()
-		scene.get_node("WebSocketClient").auto_connect = false
-		root.add_child(scene)
-		current_scene = scene
-		scene.get_node("WebSocketClient").set_process(false)
-		await process_frame
-		var environment: Node3D = scene.get_node("EnvironmentBuilder")
-		var kit: Node3D = environment.get_node("DetailedStreetscape")
-		_check(kit.get("_building_count") > 40, "Architecture missing in " + scene_path)
-		_check(kit.get("_tree_count") > 25, "Vegetation missing in " + scene_path)
-		if not corridor:
-			_check(kit.get("_background_count") > 250,"Surrounding neighbourhoods missing in " + scene_path)
-		_check(kit.get("_batches").is_empty(), "Unflushed geometry in " + scene_path)
-		_check_roads(kit, corridor)
-		var clock: Node = scene.get_node("TimeOfDayManager")
-		clock.set_time(20.0)
-		_check(environment.get("_mat_window_warm_early").emission_energy_multiplier > 0.0, "Windows do not light at night")
-		clock.set_time(12.0)
-		_check(is_zero_approx(environment.get("_mat_window_warm_early").emission_energy_multiplier), "Windows remain emissive by day")
-		var camera: Camera3D = scene.get_node("IsometricCamera")
-		_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "Perspective overview missing")
-		var pivot: Vector3 = scene.get("_camera_pivot")
-		var original_distance: float = camera.position.distance_to(pivot)
-		scene.set("_zoom_level", 0.7)
-		scene.call("_apply_camera")
-		_check(camera.position.distance_to(pivot) < original_distance * 0.8, "Perspective zoom does not move camera")
-		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		scene.call("_apply_camera")
-		_check(is_equal_approx(camera.size, float(scene.get("_camera_default_size")) * 0.7), "Plan-view zoom changed")
-		print("VALIDATED ", scene_path)
-		scene.queue_free()
-		await process_frame
+	var scene_path: String = "res://scenes/CorridorMain.tscn"
+	var packed: PackedScene = load(scene_path)
+	if packed == null:
+		_check(false, "Scene failed to load: " + scene_path)
+		print("Streetscape validation: ", failures, " failures")
+		quit(1)
+		return
+	var scene: Node3D = packed.instantiate()
+	scene.get_node("WebSocketClient").auto_connect = false
+	root.add_child(scene)
+	current_scene = scene
+	scene.get_node("WebSocketClient").set_process(false)
+	await process_frame
+	var environment: Node3D = scene.get_node("EnvironmentBuilder")
+	var kit: Node3D = environment.get_node("DetailedStreetscape")
+	_check(kit.get("_building_count") > 40, "Architecture missing in " + scene_path)
+	_check(kit.get("_tree_count") > 25, "Vegetation missing in " + scene_path)
+	_check(kit.get("_batches").is_empty(), "Unflushed geometry in " + scene_path)
+	_check_roads(kit)
+	var clock: Node = scene.get_node("TimeOfDayManager")
+	clock.set_time(20.0)
+	_check(environment.get("_mat_window_warm_early").emission_energy_multiplier > 0.0, "Windows do not light at night")
+	clock.set_time(12.0)
+	_check(is_zero_approx(environment.get("_mat_window_warm_early").emission_energy_multiplier), "Windows remain emissive by day")
+	var camera: Camera3D = scene.get_node("IsometricCamera")
+	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "Perspective overview missing")
+	var pivot: Vector3 = scene.get("_camera_pivot")
+	var original_distance: float = camera.position.distance_to(pivot)
+	scene.set("_zoom_level", 0.7)
+	scene.call("_apply_camera")
+	_check(camera.position.distance_to(pivot) < original_distance * 0.8, "Perspective zoom does not move camera")
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	scene.call("_apply_camera")
+	_check(is_equal_approx(camera.size, float(scene.get("_camera_default_size")) * 0.7), "Plan-view zoom changed")
+	print("VALIDATED ", scene_path)
+	scene.queue_free()
+	await process_frame
 	print("Streetscape validation: ", failures, " failures")
 	quit(0 if failures == 0 else 1)
 
@@ -73,13 +72,13 @@ func _check_beam_endpoints() -> void:
 		batches.clear()
 	kit.free()
 
-func _check_roads(kit: Node3D, corridor: bool) -> void:
+func _check_roads(kit: Node3D) -> void:
 	var roads: Array[Rect2] = []
 	var net = preload("res://scripts/CorridorGeometry.gd")
-	roads.append(Rect2(-6.4,-1500,12.8,3600 if corridor else 3000))
-	for j in range(3 if corridor else 1):
-		var w: Vector3 = net.widths(j,corridor)
-		var z: float = net.center(j,corridor).z
+	roads.append(Rect2(-6.4,-1500,12.8,3600))
+	for j in range(3):
+		var w: Vector3 = net.widths(j)
+		var z: float = net.center(j).z
 		roads.append(Rect2(-1500,z-w.y*0.5,1500,w.y))
 		roads.append(Rect2(0,z-w.z*0.5,1500,w.z))
 	for child in kit.get_children():

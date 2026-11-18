@@ -16,8 +16,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	await _check_flight()
-	for corridor in [false, true]:
-		await _check_scene(corridor)
+	await _check_scene()
 	print("Drone validation: ", failures, " failures")
 	quit(0 if failures == 0 else 1)
 
@@ -185,8 +184,8 @@ func _check_mesh_clearance(node: Node, drone: Node3D) -> void:
 	for child in node.get_children():
 		_check_mesh_clearance(child, drone)
 
-func _check_scene(corridor: bool) -> void:
-	var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
+func _check_scene() -> void:
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	root.add_child(scene)
 	current_scene = scene
@@ -203,10 +202,9 @@ func _check_scene(corridor: bool) -> void:
 	drone.set_physics_process(false)
 	_check(bool(scene.get("_drone_mode_active")), "Scene does not enter drone mode")
 	_check(root.get_camera_3d() == drone.flight_camera(), "Flight camera does not own the viewport")
-	_check(bool(drone.telemetry().corridor) == corridor, "Drone navigation map uses the wrong scene layout")
 	_check(not dashboard.visible, "Captured flight leaves the simulation dashboard over the drone controls")
 	await _check_scene_input(scene, drone, dashboard, dashboard_visible)
-	await _check_navigation(drone, corridor)
+	await _check_navigation(drone)
 	# Weather follows the actual active flight camera, including higher altitudes.
 	var weather: Node = scene.get_node("WeatherManager")
 	weather.set_process(false)
@@ -224,7 +222,7 @@ func _check_scene(corridor: bool) -> void:
 	_check(not drone.active, "Drone remains active after the scene exits flight mode")
 	_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Exiting flight leaves the mouse captured")
 	_check(dashboard.visible == dashboard_visible, "Exiting flight does not restore the dashboard's visibility")
-	print("DRONE SCENE PASS: ", "corridor" if corridor else "single")
+	print("DRONE SCENE PASS: corridor")
 	scene.queue_free()
 	await process_frame
 
@@ -304,17 +302,17 @@ func _check_scene_input(scene: Node3D, drone: Node3D, dashboard: CanvasLayer, da
 	_check(drone.global_position.distance_to(drone.telemetry().home) < 0.01, "R does not return the drone home")
 	_check(root.get_camera_3d() == drone.flight_camera(), "Drone shortcuts relinquish the active flight camera")
 
-func _check_navigation(drone: Node3D, corridor: bool) -> void:
+func _check_navigation(drone: Node3D) -> void:
 	# The flight map carries the scene's real roads, buildings and junctions.
 	var hud: CanvasLayer = drone.get("_hud")
 	hud.update_flight(drone.telemetry())
 	var map: Control = hud.get("_map")
 	_check(map.road_count() > 0, "Flight map has no roads")
 	_check(map.building_count() > 20, "Flight map has no buildings")
-	_check(hud.get("_junctions").size() == (3 if corridor else 1), "Flight map lists the wrong junctions")
+	_check(hud.get("_junctions").size() == 3, "Flight map lists the wrong junctions")
 	# Heading-up: whatever lies ahead is drawn straight up, whatever lies to the
 	# left is drawn on the left. 60 m south of J0, facing north, then east.
-	var junction: Vector3 = Net.center(0, corridor)
+	var junction: Vector3 = Net.center(0)
 	drone.global_position = junction + Vector3(0, 30, -60)
 	drone.set("_yaw", PI)
 	hud.update_flight(drone.telemetry())
@@ -330,13 +328,12 @@ func _check_navigation(drone: Node3D, corridor: bool) -> void:
 	_check(str(hud.place_text(junction + Vector3(0, 30, 120))[0]).contains("north of J0"), "Readout does not give the direction from the junction")
 	# J hops to a junction and faces it; again moves on along the corridor.
 	var index: int = drone.next_junction()
-	var target: Vector3 = Net.center(index, corridor)
+	var target: Vector3 = Net.center(index)
 	var offset := Vector2(target.x - drone.global_position.x, target.z - drone.global_position.z)
 	_check(offset.length() < 90.0, "J does not bring the drone to a junction")
 	var forward: Vector3 = -Basis(Vector3.UP, float(drone.get("_yaw"))).z
 	_check(Vector2(forward.x, forward.z).dot(offset.normalized()) > 0.95, "J does not face the junction")
-	if corridor:
-		_check(drone.next_junction() == (index + 1) % 3, "J does not move on to the next junction")
+	_check(drone.next_junction() == (index + 1) % 3, "J does not move on to the next junction")
 	drone.call("_input", _key(KEY_J))
 	_check(root.get_camera_3d() == drone.flight_camera(), "J gives camera ownership away")
 	# ? folds and unfolds the controls card.
@@ -354,8 +351,7 @@ func _check_navigation(drone: Node3D, corridor: bool) -> void:
 	drone.call("_step_flight", 1.0 / 60.0, Vector3.ZERO)
 	_check(drone.telemetry().limit == "edge" and area.grow(0.01).has_point(Vector2(drone.global_position.x, drone.global_position.z)),
 		"Edge of the flying area is not held or reported")
-	if corridor:
-		_check(Net.VIEW.grow(Drone.CORRIDOR_MARGIN + 1.0).encloses(area), "Corridor drone may leave the drawn town")
+	_check(Net.VIEW.grow(Drone.CORRIDOR_MARGIN + 1.0).encloses(area), "The drone may leave the drawn town")
 	drone.return_home()
 	_check(drone.telemetry().limit == "", "Returning home keeps a stale flight limit")
 

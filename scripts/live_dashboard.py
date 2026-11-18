@@ -54,7 +54,7 @@ def current_endpoint() -> dict | None:
             started_at = float(record["started_at"])
             if pid <= 0 or not 1 <= port <= 65535 or record.get("project") != str(PROJECT_ROOT):
                 continue
-            if record.get("mode") not in ("single", "corridor") or not record.get("session_id"):
+            if record.get("mode") != "corridor" or not record.get("session_id"):
                 continue
             if record.get("telemetry_schema") != TELEMETRY_SCHEMA or not 0 < started_at <= time.time() + 5:
                 continue

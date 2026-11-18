@@ -587,7 +587,7 @@
         </div>
 
         <!-- Corridor Section (auto-shown when corridor data detected) -->
-        <div id="corridorSection" class="corridor-section" style="display:none">
+        <div id="corridorSection" class="corridor-section">
             <div class="section-header">Corridor — Per-Junction Breakdown</div>
 
             <div class="live-kpi">
@@ -1029,7 +1029,6 @@
     const liveWSUrl = {{ simulation_ws_url | tojson }};
     let liveWS = null;
     let liveConnected = false;
-    let liveMode = 'single'; // or 'corridor'
     let liveCharts = {};
     let liveData = {
         timestamps: [],
@@ -1101,17 +1100,7 @@
         liveData.timestamps.push(t);
         trimArray(liveData.timestamps);
 
-        // Detect corridor mode
-        const isCorridor = !!(data.mode === 'corridor' || data.junctions);
-        if (isCorridor && liveMode !== 'corridor') {
-            liveMode = 'corridor';
-            document.getElementById('corridorSection').style.display = 'block';
-        } else if (!isCorridor && liveMode !== 'single') {
-            liveMode = 'single';
-            document.getElementById('corridorSection').style.display = 'none';
-        }
-
-        // Per-approach data (uses top-level keys for single, or J0 for corridor)
+        // Per-approach data for J0, which the server also mirrors at the top level
         const queues = data.queues || (data.junctions && data.junctions.J0 && data.junctions.J0.queues) || {};
         const waits  = data.wait_times || (data.junctions && data.junctions.J0 && data.junctions.J0.wait_times) || {};
 
@@ -1151,7 +1140,7 @@
         }
 
         // Corridor per-junction data
-        if (isCorridor && data.junctions) {
+        if (data.junctions) {
             for (const jid of ['J0','J1','J2']) {
                 const jd = data.junctions[jid];
                 if (jd) {
@@ -1174,7 +1163,7 @@
         document.getElementById('liveAction').textContent = data.ai_decision || '--';
         document.getElementById('liveTotalReward').textContent = Math.round(data.total_reward || 0).toLocaleString();
 
-        if (isCorridor && data.junctions) {
+        if (data.junctions) {
             document.getElementById('liveCorridorWait').textContent = (data.corridor_avg_wait || 0).toFixed(1) + 's';
             for (const jid of ['J0','J1','J2']) {
                 const jd = data.junctions[jid];
@@ -1224,22 +1213,20 @@
         }]);
 
         // Corridor charts
-        if (liveMode === 'corridor') {
-            updateLiveChart('liveChartCorridorQueue', 'Total Queue', labels,
-                Object.entries(JUNCTION_COLORS).map(([j, c]) => ({
-                    label: j, data: liveData.junctionQueues[j],
-                    borderColor: c, backgroundColor: 'transparent',
-                    tension: 0.3, pointRadius: 0, borderWidth: 2,
-                }))
-            );
-            updateLiveChart('liveChartCorridorWait', 'Avg Wait (s)', labels,
-                Object.entries(JUNCTION_COLORS).map(([j, c]) => ({
-                    label: j, data: liveData.junctionWaits[j],
-                    borderColor: c, backgroundColor: 'transparent',
-                    tension: 0.3, pointRadius: 0, borderWidth: 2,
-                }))
-            );
-        }
+        updateLiveChart('liveChartCorridorQueue', 'Total Queue', labels,
+            Object.entries(JUNCTION_COLORS).map(([j, c]) => ({
+                label: j, data: liveData.junctionQueues[j],
+                borderColor: c, backgroundColor: 'transparent',
+                tension: 0.3, pointRadius: 0, borderWidth: 2,
+            }))
+        );
+        updateLiveChart('liveChartCorridorWait', 'Avg Wait (s)', labels,
+            Object.entries(JUNCTION_COLORS).map(([j, c]) => ({
+                label: j, data: liveData.junctionWaits[j],
+                borderColor: c, backgroundColor: 'transparent',
+                tension: 0.3, pointRadius: 0, borderWidth: 2,
+            }))
+        );
     }
 
     function updateLiveChart(canvasId, yLabel, labels, datasets) {

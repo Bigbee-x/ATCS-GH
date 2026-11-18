@@ -4,7 +4,6 @@ const Net = preload("res://scripts/CorridorGeometry.gd")
 const Surfaces = preload("res://scripts/StreetscapeMaterials.gd")
 const G = preload("res://scripts/PropGeometry.gd")
 const Transit = preload("res://scripts/TransitLayout.gd")
-var corridor_mode: bool = true
 var _surfaces: Dictionary = {}
 var _boxes: Dictionary = {}
 
@@ -13,8 +12,8 @@ func build() -> void:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_surfaces[key] = st
-	for j in Net.data(corridor_mode).junctions.values(): _polygon(j.shape, 0.05, "road")
-	for e in Net.data(corridor_mode).edges:
+	for j in Net.data().junctions.values(): _polygon(j.shape, 0.05, "road")
+	for e in Net.data().edges:
 		if e.kind == "internal": continue
 		for lane in e.lanes:
 			if e.kind == "walkingarea":
@@ -23,7 +22,7 @@ func build() -> void:
 				_crossing(lane)
 			elif e.kind == "road":
 				# Only the window of each approach around town is drawn; see Net.VIEW.
-				var shape: Array = Net.clip_shape(lane.shape, corridor_mode)
+				var shape: Array = Net.clip_shape(lane.shape)
 				if shape.size() < 2:
 					continue
 				var full: Dictionary = lane
@@ -76,7 +75,7 @@ func _footway(lane: Dictionary) -> void:
 		var cuts: Array[float] = [0.0, distance]
 		var driveways: Array[Vector2] = []
 		if absf(t.z) > 0.99:
-			for station in Transit.stations(corridor_mode):
+			for station in Transit.stations():
 				if not station.get("parking",false) or signf(a.x) != float(station.side): continue
 				for offset in [-18.0, 18.0]:
 					var at: float = (float(station.z)+offset-a.z)/t.z

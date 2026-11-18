@@ -15,7 +15,7 @@ extends Node3D
 ##
 ## Press M to mute or unmute all sim sound. The WAV files are synthesised by
 ## scripts/build_soundscape.py and read from assets/audio at startup.
-## Created as a child by VehicleManager in both scenes.
+## Created as a child by VehicleManager.
 
 const AUDIO_DIR := "res://assets/audio/"
 const HORN_POOL_SIZE: int = 3
@@ -220,9 +220,7 @@ func _level(amount: float, full_db: float) -> float:
 
 func _town_amount(ear: Vector3) -> float:
 	## 1 inside the built-up area, falling away over the first hundred metres of bush.
-	if _vm.get("corridor_mode"):
-		var town: Rect2 = preload("res://scripts/CityDistrictBuilder.gd").TOWN
-		var dx: float = maxf(maxf(town.position.x - ear.x, ear.x - town.end.x), 0.0)
-		var dz: float = maxf(maxf(town.position.y - ear.z, ear.z - town.end.y), 0.0)
-		return 1.0 - smoothstep(0.0, 120.0, Vector2(dx, dz).length())
-	return 1.0 - smoothstep(90.0, 260.0, Vector2(ear.x, ear.z).length())
+	var town: Rect2 = preload("res://scripts/CityDistrictBuilder.gd").TOWN
+	var dx: float = maxf(maxf(town.position.x - ear.x, ear.x - town.end.x), 0.0)
+	var dz: float = maxf(maxf(town.position.y - ear.z, ear.z - town.end.y), 0.0)
+	return 1.0 - smoothstep(0.0, 120.0, Vector2(dx, dz).length())

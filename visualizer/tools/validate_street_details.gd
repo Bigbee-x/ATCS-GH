@@ -12,21 +12,20 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 func _validate() -> void:
 	_check_gait()
-	for corridor in [false, true]:
-		var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
-		scene.get_node("WebSocketClient").auto_connect = false
-		root.add_child(scene)
-		current_scene = scene
-		await process_frame
-		var roads: Node3D = scene.get_node("Intersection")
-		_check_signals(roads, corridor)
-		_check_sensors(scene, roads, corridor)
-		_check_signs(scene, corridor)
-		_check_walkers(scene.get_node("PedestrianManager"))
-		_check_crossings(scene.get_node("PedestrianManager"))
-		print("STREET DETAILS VALIDATED: ", "corridor" if corridor else "single junction")
-		scene.queue_free()
-		await process_frame
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
+	scene.get_node("WebSocketClient").auto_connect = false
+	root.add_child(scene)
+	current_scene = scene
+	await process_frame
+	var roads: Node3D = scene.get_node("Intersection")
+	_check_signals(roads)
+	_check_sensors(scene, roads)
+	_check_signs(scene)
+	_check_walkers(scene.get_node("PedestrianManager"))
+	_check_crossings(scene.get_node("PedestrianManager"))
+	print("STREET DETAILS VALIDATED: corridor")
+	scene.queue_free()
+	await process_frame
 	print("Street-detail validation: ", failures, " failures")
 	quit(0 if failures == 0 else 1)
 
@@ -63,13 +62,13 @@ func _check_gait() -> void:
 	a.free()
 	b.free()
 
-func _check_signals(roads: Node3D, corridor: bool) -> void:
+func _check_signals(roads: Node3D) -> void:
 	var expected := [
 		["green", "red", false, false], ["red", "red", true, false],
 		["yellow", "red", false, false], ["red", "green", false, false],
 		["red", "red", false, true], ["red", "yellow", false, false],
 		["green", "red", true, false], ["red", "green", false, true]]
-	var ped_groups: Array = roads.get("_peds").values() if corridor else [roads.get("_peds")]
+	var ped_groups: Array = roads.get("_peds").values()
 	for phase in range(8):
 		roads.update_lights({"phase": phase, "junctions": {"J0": {"phase": phase}, "J1": {"phase": phase}, "J2": {"phase": phase}}})
 		var walk: Dictionary = PedSignals.phase_walk(phase)
@@ -78,7 +77,7 @@ func _check_signals(roads: Node3D, corridor: bool) -> void:
 				for head: Dictionary in peds.heads[arm]:
 					check(head["person"]["on"] == walk[arm] and head["hand"]["on"] != walk[arm], "Pedestrian head disagrees with phase %d on the %s crossing" % [phase, arm])
 		var all_lights: Dictionary = roads.get("_lights")
-		var groups: Array = all_lights.values() if corridor else [all_lights]
+		var groups: Array = all_lights.values()
 		for lights: Dictionary in groups:
 			for approach in ["north", "south", "east", "west"]:
 				var ns: bool = approach in ["north", "south"]
@@ -98,7 +97,7 @@ func _check_signals(roads: Node3D, corridor: bool) -> void:
 	for pole in roads.get_children():
 		if not pole.has_meta("arm_length"):
 			continue
-		var approach: String = String(pole.name).get_slice("_", 2 if corridor else 1)
+		var approach: String = String(pole.name).get_slice("_", 2)
 		check(pole.global_basis.z.dot(directions[approach]) > 0.99, "Signal faces away from approaching traffic: " + pole.name)
 		check(pole.has_node("FarSideHead") and pole.get_node("FarSideHead").global_basis.z.dot(directions[opposite[approach]]) > 0.99, "Far-side head missing or misaimed: " + pole.name)
 	# Pedestrian heads: one at each end of every crossing, facing each other along it.
@@ -115,12 +114,7 @@ func _check_signals(roads: Node3D, corridor: bool) -> void:
 	# a crossing that has stopped walking, a steady hand otherwise.
 	var live := {"phase": 0, "crossing_green": {"north": false, "east": true, "south": false, "west": false}}
 	var walkers: Array = [{"id": "validation-walker", "edge": ":J0_c0"}]
-	if corridor:
-		roads.update_lights({"phase": 0, "pedestrians": walkers, "junctions": {"J0": live, "J1": live, "J2": live}})
-	else:
-		var packet: Dictionary = live.duplicate()
-		packet["pedestrians"] = walkers
-		roads.update_lights(packet)
+	roads.update_lights({"phase": 0, "pedestrians": walkers, "junctions": {"J0": live, "J1": live, "J2": live}})
 	var j0: Node = ped_groups[0]
 	check(j0.modes["north"] == "flash" and j0.modes["east"] == "walk" and j0.modes["south"] == "stop", "Live crossing states not shown: " + str(j0.modes))
 	var before: bool = j0.heads["north"][0]["hand"]["on"]
@@ -129,17 +123,17 @@ func _check_signals(roads: Node3D, corridor: bool) -> void:
 	check(j0.heads["south"][0]["hand"]["on"] and not j0.heads["south"][0]["person"]["on"], "Steady hand went dark")
 	check(j0.heads["east"][0]["person"]["on"] and not j0.heads["east"][0]["hand"]["on"], "WALK not shown on a green crossing")
 
-func _check_sensors(scene: Node3D, roads: Node3D, corridor: bool) -> void:
+func _check_sensors(scene: Node3D, roads: Node3D) -> void:
 	# One signal cabinet per junction (no per-pole boxes), beside its south pole.
 	var cabinets: int = 0
 	for child in roads.get_children():
 		if String(child.name).begins_with("SignalCabinet_"):
 			cabinets += 1
-	check(cabinets == (3 if corridor else 1), "Expected one signal cabinet per junction, found " + str(cabinets))
-	for jid in (["J0", "J1", "J2"] if corridor else ["J0"]):
+	check(cabinets == 3, "Expected one signal cabinet per junction, found " + str(cabinets))
+	for jid in ["J0", "J1", "J2"]:
 		check(roads.has_node("SignalCabinet_" + jid), "Missing junction signal cabinet: " + jid)
 		check(roads.has_node("CableRoutes_" + jid), "Missing cable routes for junction: " + jid)
-		var south: Node3D = roads.get_node(("TL_%s_south" % jid) if corridor else "TrafficLight_south")
+		var south: Node3D = roads.get_node("TL_%s_south" % jid)
 		check(roads.get_node("SignalCabinet_" + jid).global_position.distance_to(south.global_position) < 1.5, "Cabinet is not beside its south pole: " + jid)
 	for pole in roads.get_children():
 		if not pole.has_meta("arm_length"):
@@ -157,34 +151,33 @@ func _check_sensors(scene: Node3D, roads: Node3D, corridor: bool) -> void:
 		check(pivot.visible, "Sensor sightline toggle failed")
 	sensor_builder.toggle_sightlines()
 
-func _check_signs(scene: Node3D, corridor: bool) -> void:
+func _check_signs(scene: Node3D) -> void:
 	var signs: Node3D = scene.get_node("BillboardBuilder")
 	var count: int = 0
 	for child in signs.get_children():
 		if child.name.begins_with("DirectionSign"):
 			count += 1
-	check(count == (6 if corridor else 2), "Direction signs failed to build")
+	check(count == 6, "Direction signs failed to build")
 	var boards: Array = []
 	for child in signs.get_children():
 		if String(child.name).begins_with("Billboard_"):
 			boards.append(child)
-	check(boards.size() == Layout.billboards(corridor).size(), "Billboards failed to build")
-	if corridor:
-		var kinds := {}
-		for board in boards:
-			kinds[board.get_meta("kind")] = true
-		check(kinds.has("unipole") and kinds.has("vee") and kinds.has("led"), "Corridor needs unipole, V and digital billboards")
-		var shown := {}
-		for i in range(10):
-			shown[signs.advance_screen()] = true
-		check(shown.has(-1) and shown.size() >= 4, "Digital screen does not cycle its adverts and the live traffic slide")
-		# Faces sit high enough to be read over the roofs of the frontage.
-		for board in boards:
-			if board.get_meta("kind") == "unipole":
-				var face: Node3D = board.find_child("Face", true, false)
-				check(face != null and face.global_position.y > 13.0, "In-town billboard face is too low to clear the roofs")
+	check(boards.size() == Layout.billboards().size(), "Billboards failed to build")
+	var kinds := {}
+	for board in boards:
+		kinds[board.get_meta("kind")] = true
+	check(kinds.has("unipole") and kinds.has("vee") and kinds.has("led"), "Corridor needs unipole, V and digital billboards")
+	var shown := {}
+	for i in range(10):
+		shown[signs.advance_screen()] = true
+	check(shown.has(-1) and shown.size() >= 4, "Digital screen does not cycle its adverts and the live traffic slide")
+	# Faces sit high enough to be read over the roofs of the frontage.
+	for board in boards:
+		if board.get_meta("kind") == "unipole":
+			var face: Node3D = board.find_child("Face", true, false)
+			check(face != null and face.global_position.y > 13.0, "In-town billboard face is too low to clear the roofs")
 	var kit: Node3D = scene.get_node("EnvironmentBuilder/DetailedStreetscape")
-	for spec in Layout.billboards(corridor):
+	for spec in Layout.billboards():
 		var plot: Rect2 = Layout.plot(spec)
 		for body in kit.get_children():
 			if not body is StaticBody3D:

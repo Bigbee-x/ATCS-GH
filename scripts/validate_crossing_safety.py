@@ -1,5 +1,5 @@
-"""Exercise pedestrian clearance against real SUMO geometry and traffic.
-Writes authoritative playback samples for the Godot spatial checks.
+"""Exercise pedestrian clearance against the real corridor geometry and traffic.
+--output PREFIX writes PREFIX-corridor.json, the playback the Godot spatial checks read.
 """
 import argparse
 import json
@@ -10,15 +10,13 @@ sys.path.insert(0, str(Path(sumo.SUMO_HOME) / 'tools'))
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import traci
-from ai.traffic_env import PHASE_SIGNALS
 from ai.corridor_env import JUNCTIONS
 from crossing_safety import CrossingSafety
 
 
-def run(corridor, output):
-    name = 'corridor' if corridor else 'intersection'
-    guard = CrossingSafety(traci, ROOT / 'simulation' / (name + '.net.xml'))
-    traci.start([str(Path(sumo.SUMO_HOME) / 'bin/sumo'), '-c', str(ROOT/'simulation'/(name+'.sumocfg')),
+def run(output):
+    guard = CrossingSafety(traci, ROOT / 'simulation/corridor.net.xml')
+    traci.start([str(Path(sumo.SUMO_HOME) / 'bin/sumo'), '-c', str(ROOT/'simulation/corridor.sumocfg'),
                  '--no-step-log', '--no-warnings', '--seed', '42'])
     packets, tracks, finished = [], {}, set()
     holds = 0
@@ -46,7 +44,7 @@ def run(corridor, output):
             for phase, duration in timeline:
                 if clock < duration: break
                 clock -= duration
-            requested = {jid: (JUNCTIONS[jid].phase_signals if corridor else PHASE_SIGNALS)[phase] for jid in guard.centres}
+            requested = {jid: JUNCTIONS[jid].phase_signals[phase] for jid in guard.centres}
             occupied = {eid for eid in guard.crossings if traci.edge.getLastStepPersonIDs(eid)}
             guard.apply(requested)
             for jid, state in guard.states.items():
@@ -80,16 +78,16 @@ def run(corridor, output):
                 elif pid in tracks:
                     finished.add(pid)
             for pid in tracks.keys() - set(traci.person.getIDList()): finished.add(pid)
-            state = {'junctions': {jid:{'phase':phase,**guard.snapshot(jid)} for jid in guard.centres}} if corridor else {'phase':phase,**guard.snapshot('J0')}
-            packets.append(dict(sim_time=t+1, mode='corridor' if corridor else 'single', vehicles=vehicles,pedestrians=pedestrians,**state))
+            junctions = {jid:{'phase':phase,**guard.snapshot(jid)} for jid in guard.centres}
+            packets.append(dict(sim_time=t+1, mode='corridor', vehicles=vehicles, pedestrians=pedestrians, junctions=junctions))
         qa = [p for p in tracks if p.startswith('qa:')]
         assert len(qa) == len(guard.crossings)*2, ('Not all seeded pedestrians crossed', qa)
         assert all(p in finished for p in qa), ('Pedestrians stranded', set(qa)-finished)
         assert holds > 0, 'Did not exercise pedestrian clearance'
         assert collisions == 0, f'{collisions} colliding vehicle observations'
         if output:
-            Path(output + ('-corridor' if corridor else '-single') + '.json').write_text(json.dumps(packets))
-        print(f'CROSSING SAFETY {name}: {len(tracks)} crossing pedestrians, {len(finished)} completed, {holds} conflicting movements held, {collisions} collisions')
+            Path(output + '-corridor.json').write_text(json.dumps(packets))
+        print(f'CROSSING SAFETY corridor: {len(tracks)} crossing pedestrians, {len(finished)} completed, {holds} conflicting movements held, {collisions} collisions')
     finally:
         traci.close()
 
@@ -97,4 +95,4 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output')
     args=parser.parse_args()
-    for corridor in [False,True]: run(corridor,args.output)
+    run(args.output)

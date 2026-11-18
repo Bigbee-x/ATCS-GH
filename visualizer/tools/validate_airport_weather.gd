@@ -14,49 +14,47 @@ func _check(condition: bool, message: String) -> void:
 
 func _run() -> void:
 	_transition_checks()
-	for corridor in [false, true]:
-		var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
-		scene.get_node("WebSocketClient").auto_connect = false
-		root.add_child(scene)
-		current_scene = scene
-		scene.set_process(false)
-		scene.get_node("WebSocketClient").set_process(false)
-		await process_frame
-		var weather: Node = scene.get_node("WeatherManager")
-		var clock: Node = scene.get_node("TimeOfDayManager")
-		var clouds: Node = scene.get_node("CloudManager")
-		_check(weather._sky_material is ShaderMaterial, "Continuous sky missing")
-		_check(weather._sky_material == clock._sky_material and weather._sky_material == clouds._material, "Clock and weather use different skies")
-		clock.set_time(13.0)
-		weather.set_weather(2)
-		for i in range(200):
-			weather._lerp_mods_toward_target(0.2)
-			weather._update_surface_water(0.2)
-		weather._process(0.016)
-		clouds._process(0.016)
-		_check(weather._rain_particles.emitting, "Rain did not start")
-		_check(weather.surface_wetness > 0.95, "Pavement does not accumulate rainwater")
-		_check(weather._rain_collision.visible, "Roof collision is inactive during rain")
-		_check(weather._rain_particles.lifetime * 19.0 >= weather.camera_follow.global_position.y + weather.RAIN_BOX_HEIGHT, "Rain dies above street level")
-		_check(float(clouds._material.get_shader_parameter("cloud_cover")) > 0.95, "Storm clouds not applied")
-		if corridor:
-			_airport_checks(scene, weather, clock)
-		weather.set_weather(1)
-		for i in range(200):
-			weather._lerp_mods_toward_target(0.2)
-		weather._process(0.016)
-		clouds._process(0.016)
-		_check(not weather._rain_particles.emitting, "Rain does not stop when the weather turns overcast")
-		_check(not weather._rain_collision.visible, "Dry weather still captures a rain heightfield")
-		_check(weather.WEATHER_NAMES == ["Clear", "Overcast", "Rain"], "Weather modes must be Clear, Overcast and Rain only")
-		var wet_after: float = weather.surface_wetness
-		weather._update_surface_water(1.0)
-		_check(weather.surface_wetness > wet_after * 0.98, "Roads dry instantly when weather changes")
-		weather._update_surface_water(600.0)
-		_check(weather.surface_wetness < 0.05, "Roads never dry after rain")
-		print("AIRPORT/WEATHER validated ", "corridor" if corridor else "single")
-		scene.queue_free()
-		await process_frame
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
+	scene.get_node("WebSocketClient").auto_connect = false
+	root.add_child(scene)
+	current_scene = scene
+	scene.set_process(false)
+	scene.get_node("WebSocketClient").set_process(false)
+	await process_frame
+	var weather: Node = scene.get_node("WeatherManager")
+	var clock: Node = scene.get_node("TimeOfDayManager")
+	var clouds: Node = scene.get_node("CloudManager")
+	_check(weather._sky_material is ShaderMaterial, "Continuous sky missing")
+	_check(weather._sky_material == clock._sky_material and weather._sky_material == clouds._material, "Clock and weather use different skies")
+	clock.set_time(13.0)
+	weather.set_weather(2)
+	for i in range(200):
+		weather._lerp_mods_toward_target(0.2)
+		weather._update_surface_water(0.2)
+	weather._process(0.016)
+	clouds._process(0.016)
+	_check(weather._rain_particles.emitting, "Rain did not start")
+	_check(weather.surface_wetness > 0.95, "Pavement does not accumulate rainwater")
+	_check(weather._rain_collision.visible, "Roof collision is inactive during rain")
+	_check(weather._rain_particles.lifetime * 19.0 >= weather.camera_follow.global_position.y + weather.RAIN_BOX_HEIGHT, "Rain dies above street level")
+	_check(float(clouds._material.get_shader_parameter("cloud_cover")) > 0.95, "Storm clouds not applied")
+	_airport_checks(scene, weather, clock)
+	weather.set_weather(1)
+	for i in range(200):
+		weather._lerp_mods_toward_target(0.2)
+	weather._process(0.016)
+	clouds._process(0.016)
+	_check(not weather._rain_particles.emitting, "Rain does not stop when the weather turns overcast")
+	_check(not weather._rain_collision.visible, "Dry weather still captures a rain heightfield")
+	_check(weather.WEATHER_NAMES == ["Clear", "Overcast", "Rain"], "Weather modes must be Clear, Overcast and Rain only")
+	var wet_after: float = weather.surface_wetness
+	weather._update_surface_water(1.0)
+	_check(weather.surface_wetness > wet_after * 0.98, "Roads dry instantly when weather changes")
+	weather._update_surface_water(600.0)
+	_check(weather.surface_wetness < 0.05, "Roads never dry after rain")
+	print("AIRPORT/WEATHER validated corridor")
+	scene.queue_free()
+	await process_frame
 	print("Airport/weather validation: ", failures, " failures")
 	quit(0 if failures == 0 else 1)
 

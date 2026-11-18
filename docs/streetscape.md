@@ -1,19 +1,27 @@
 # Accra streetscape
 
-The single-junction and corridor visualizers share a detailed procedural
-environment. This is an Accra-inspired visual reconstruction, not a surveyed
-digital twin. Both scenes now render their existing SUMO networks in metres. Neither change alters the
-trained models or SUMO network inputs.
+The corridor visualizer has a detailed procedural environment. This is an
+Accra-inspired visual reconstruction, not a surveyed digital twin. It renders
+the existing SUMO corridor network in metres without altering the trained
+models or SUMO network inputs.
+
+> **18 November 2026:** the single-junction scene was removed (`Main.tscn`,
+> `Main.gd`, `Intersection.gd`, `UI.gd`, `MetricsChart.gd`,
+> `PlayerController.gd`, `assets/network/single.json`,
+> `scripts/visualizer_server.py` and `validate_metric_single.gd`), along with
+> its street-level walking mode. Remarks below about the single junction record
+> earlier passes; every command in this document now runs on the corridor and
+> the tools no longer take a scene argument. The single-junction AI research
+> code and models remain in `ai/` and `scripts/`.
 
 ## Metric roads — 15 November 2026
 
-Both scenes use **one Godot unit per metre**. Road ribbons, junction outlines,
+The corridor uses **one Godot unit per metre**. Road ribbons, junction outlines,
 corner walking areas, zebra crossings, stop bars and footways are generated
-from `simulation/corridor.net.xml` or `simulation/intersection.net.xml` through
-read-only JSON exports. J0/J1/J2
+from `simulation/corridor.net.xml` through a read-only JSON export. J0/J1/J2
 are now 300 m apart. Motor lanes are 3.2 m wide: the main carriageway is 12.8 m,
 and cross streets are 6.4 m or 12.8 m according to the existing lane counts.
-All four single-junction arms have 12.8 m carriageways. Footways are 1.5 m
+Footways are 1.5 m
 and crossings are 4 m wide. These are the current synthetic
 SUMO network's dimensions, not surveyed Accra measurements or a design-standard
 compliance claim.
@@ -21,17 +29,15 @@ compliance claim.
 Vehicles use the same coordinate transform and simulated length/width (cars
 4.5 m long, trotros 7 m). Minibus display height is 2.4 m because the route
 file omits height and SUMO falls back to a passenger-car default. Front-bumper
-positions are converted to mesh centres. Neither scene squeezes
+positions are converted to mesh centres. The scene does not squeeze
 queues or hides tails to fit compressed links; the separate render cap is
 2,000 vehicles. Sidewalk and crossing pedestrians follow SUMO positions;
-the old decorative sidewalk walkers have been removed from both scenes.
+the old decorative sidewalk walkers have been removed.
 
 Commercial frontages, taller buildings, signals, sensor coverage illustrations,
 streetlights and billboards now follow the larger layout. The corridor trotro stops
 keep their original SUMO longitudinal locations, with off-road bays, entry/exit
-aprons and lowered footway sections. The single-junction stops are at ±330.4 m
-and remain curbside stops in their actual SUMO lane; they are not falsely drawn
-as off-road parking. Pull-in offsets remain visual: SUMO still
+aprons and lowered footway sections. Pull-in offsets remain visual: SUMO still
 controls parking, stopping, boarding and departure. This does not add a new
 simulated access lane or model its pedestrian conflicts. Airport and residential
 background precincts remain illustrative, with their earlier decorative local
@@ -39,23 +45,19 @@ roads; they are not surveyed or part of the AI-controlled network.
 
 The corridor opens at J1. Outside drone mode, **1 / 2 / 3** focus J0 / J1 / J2,
 **0** frames the corridor, **R** resets and **H** flies the drone. Drone cruise
-and fast modes cover the larger area, and both scenes report metres and metres per second. **V** in the single
-junction enters ground-level navigation at a 1.62 m eye height, with collision
-on the generated road and footway surfaces. In flight, 1 / 2 / 3 still select speed presets.
+and fast modes cover the larger area, and the drone reports metres and metres
+per second. In flight, 1 / 2 / 3 still select speed presets.
 
 Regenerate only the display export after an intentional network change:
 
 ```sh
 .venv/bin/python3 scripts/export_corridor_geometry.py
 .venv/bin/python3 scripts/export_corridor_geometry.py --check
-.venv/bin/python3 scripts/export_corridor_geometry.py --single
-.venv/bin/python3 scripts/export_corridor_geometry.py --single --check
-godot --headless --path visualizer --script res://tools/validate_metric_single.gd
 godot --headless --path visualizer --script res://tools/validate_metric_corridor.gd
 ```
 
-`build_network.py` refreshes the corresponding display export after each
-successful network build. This renderer migration did not run netconvert, modify route
+`build_network.py --corridor` refreshes `corridor.json` after each successful
+corridor build. This renderer migration did not run netconvert, modify route
 files, change observation slots or replace model checkpoints. Retraining is
 not needed for the display change; measured geometry or lane-count changes
 would require new simulation evaluation and model compatibility checks.
@@ -126,14 +128,13 @@ certification.
   radar radomes and controller cabinets have brackets, seals, optics and cables.
   These are visual representations; SUMO supplies the traffic data. **K** shows
   the camera sightlines, hidden by default.
-- Billboards occupy reserved plots outside the road and walking strips: two
-  in the single-junction scene and six in the corridor (see "Filling stations
-  and billboards" below). Direction signs replace floating junction labels;
+- Billboards occupy reserved plots outside the road and walking strips: six in
+  the corridor (see "Filling stations and billboards" below). Direction signs replace floating junction labels;
   fitted fascia signs attach to shopfronts. Advertising and shop names are
   illustrative.
 - The default camera is perspective. **P** toggles the orthographic plan view.
-  **R** resets, **H** flies the drone, and **V** enters street-level walking
-  in the single-junction scene. Existing mouse and keyboard zoom still work.
+  **R** resets and **H** flies the drone. Existing mouse and keyboard zoom
+  still work.
 - Drone flight uses smooth target velocity, normalised diagonal input, automatic
   hover and a swept collision body. **1/2/3** select Inspect/Cruise/Fast;
   **Shift** boosts and **X** brakes. **F** switches chase/gimbal cameras;
@@ -187,7 +188,7 @@ screen-space lighting effects depend on renderer support.
 Repeated architectural parts and foliage use MultiMesh batches grouped into
 24-unit cells (64-unit cells without shadows for the distant backdrop).
 Detailed trim and leaves do not create physics bodies. Building
-envelopes and compound boundaries retain collisions for walking mode; distant
+envelopes and compound boundaries retain collisions for the drone; distant
 background blocks are decorative. Roofs also share an instanced mesh. Fonts
 reuse existing bundled resources. Vehicle bodies are cached by variant and
 batched by material; only wheels, lights and doors animate. Nine 1K CC0 texture maps
@@ -202,12 +203,11 @@ Temporal antialiasing smooths fine geometry and soft-shadow noise in Forward+.
 Station names and vehicle designs are illustrative Accra-inspired assets, not
 surveyed terminal layouts or manufacturer-licensed models. The shared station
 JSON reserves clear plots in the environment builder and aligns each loading
-bay with its actual SUMO stop. Both scenes use metres. A smooth lateral offset draws corridor parking
-services in their loading bays. Single-junction curbside stops keep the
-actual SUMO lane position. SUMO still
+bay with its actual SUMO stop, in metres. A smooth lateral offset draws parked
+services in their loading bays. SUMO still
 owns longitudinal movement, stopping, rider counts and departure.
 
-Transit is enabled by default in both visualizer servers. Stops introduce
+Transit is enabled by default in the corridor visualizer server. Stops introduce
 additional dwell time into the live traffic simulation. Training/evaluation
 scripts, trained checkpoints and benchmark route files are unchanged. Pass
 `--no-transit` to either visualizer server for the previous demand behaviour.
@@ -244,15 +244,15 @@ streets and reserved sign/station plots in both assembled scenes.
 The street-detail check also verifies frame-rate-independent strides, planted
 feet, stopping, passing and turning, crossing heading interpolation and mesh
 reuse, all eight signal phases, signal facing directions, camera sightlines,
-reserved sign plots and day/night billboard lighting in both scenes.
+reserved sign plots and day/night billboard lighting in the corridor scene.
 The transit scene check verifies type-specific pool reuse, wheel rotation,
 door/light states, reserved station plots and alignment with SUMO stop positions.
 The drone check exercises speed and steering, consistent deceleration, boosted
 wall/ceiling collisions, camera obstruction and recovery, input/view controls,
 hover on cursor release or focus loss, resumable position, dashboard/camera
-handover and rain tracking in both scenes. It also checks that the redesigned
+handover and rain tracking. It also checks that the redesigned
 airframe stays inside the collision envelope during banking and rotor motion.
-The Python integration check runs both actual networks, verifies boarding and
+The Python integration check runs the actual corridor network, verifies boarding and
 departure, and exercises a bus leaving a junction so it cannot be offered a
 stop behind its current position.
 
@@ -260,12 +260,11 @@ To render an offline image of an application scene, use a graphical display
 (not `--headless`) and an absolute output filename:
 
 ```sh
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/accra-day.png overview 12
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/accra-street.png street 15.5
-godot --path visualizer --script res://tools/preview_streetscape.gd -- corridor /tmp/accra-night.png overview 20
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/accra-rain.png street 14 2
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/accra-buildings.png district 14 0
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/accra-workshop.png mechanic 14 0
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/accra-day.png overview 12
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/accra-street.png street 15.5
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/accra-night.png overview 20
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/accra-rain.png street 14 2
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/accra-buildings.png district 14 0
 ```
 
 The final optional weather argument is 0 clear, 1 overcast or 2 rain. Previews hide the HUD and do not start SUMO. For a live capture, run
@@ -279,10 +278,10 @@ input so normal application shortcuts cannot disturb a preview.
 Close-up previews use the same assembled scenes:
 
 ```sh
-godot --path visualizer --script res://tools/preview_street_details.gd -- signals /tmp/signals.png single
-godot --path visualizer --script res://tools/preview_street_details.gd -- sensor /tmp/camera.png corridor
-godot --path visualizer --script res://tools/preview_street_details.gd -- billboard /tmp/billboard.png corridor
-godot --path visualizer --fixed-fps 20 --script res://tools/preview_street_details.gd -- people /tmp/walk.png single /tmp/walk-frames
+godot --path visualizer --script res://tools/preview_street_details.gd -- signals /tmp/signals.png
+godot --path visualizer --script res://tools/preview_street_details.gd -- sensor /tmp/camera.png
+godot --path visualizer --script res://tools/preview_street_details.gd -- billboard /tmp/billboard.png
+godot --path visualizer --fixed-fps 20 --script res://tools/preview_street_details.gd -- people /tmp/walk.png /tmp/walk-frames
 ```
 
 The optional final directory exports 100 frames of actual scene motion.
@@ -301,11 +300,11 @@ at approximately twice normal speed. It does not change the running simulation.
 For a flight HUD screenshot and an optional scripted chase/gimbal sequence:
 
 ```sh
-godot --path visualizer --script res://tools/preview_drone.gd -- single /tmp/drone.png
-godot --path visualizer --script res://tools/preview_drone.gd -- corridor /tmp/drone.png /tmp/drone-frames
+godot --path visualizer --script res://tools/preview_drone.gd -- /tmp/drone.png
+godot --path visualizer --script res://tools/preview_drone.gd -- /tmp/drone.png /tmp/drone-frames
 godot --path visualizer --script res://tools/preview_drone_model.gd -- /tmp/drone-model.png
 godot --path visualizer --script res://tools/preview_drone_model.gd -- /tmp/drone-rear.png rear
-godot --path visualizer --script res://tools/preview_drone_hud.gd -- corridor /tmp/hud "j1=-30,70,240@200,-40" "hop=0,30,0@0,0@jump"
+godot --path visualizer --script res://tools/preview_drone_hud.gd -- /tmp/hud "j1=-30,70,240@200,-40" "hop=0,30,0@0,0@jump"
 ```
 
 
@@ -331,7 +330,7 @@ building positions are not surveyed or aviation navigation data. Aircraft and
 airport service vehicles are parked scenery; they do not add flight schedules
 or airport demand to SUMO.
 
-`CloudManager.gd` now installs `accra_sky.gdshader` in both scenes. It uses
+`CloudManager.gd` now installs `accra_sky.gdshader`. It uses
 continuous drifting noise layers instead of individual cloud planes, with
 coverage, dust and storm shading smoothly driven by `WeatherManager.gd`.
 `TimeOfDayManager.gd` and weather write into the same sky material. Sky
@@ -358,10 +357,10 @@ Validation and actual-scene previews:
 
 ```sh
 godot --headless --path visualizer --script res://tools/validate_airport_weather.gd
-godot --path visualizer --script res://tools/preview_streetscape.gd -- corridor /tmp/airport.png airport 13 0
-godot --path visualizer --script res://tools/preview_streetscape.gd -- corridor /tmp/terminal.png terminal 14 0
-godot --path visualizer --script res://tools/preview_streetscape.gd -- corridor /tmp/airport-night.png airport 20 0
-godot --path visualizer --script res://tools/preview_streetscape.gd -- single /tmp/rain.png weather 15 2
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/airport.png airport 13 0
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/terminal.png terminal 14 0
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/airport-night.png airport 20 0
+godot --path visualizer --script res://tools/preview_streetscape.gd -- /tmp/rain.png weather 15 2
 ```
 
 The validator checks airport obstructions, apron clearance, batched wing/tail
@@ -378,7 +377,7 @@ crossings, the approach stop bars, vehicles and crossing pedestrians. SUMO
 reports a vehicle's front-bumper position; centred meshes are placed behind
 that point using the vehicle's actual length. Stop bars end at incoming SUMO
 lane endpoints, before the zebra markings. The network's walking areas join
-crossings to footways. Both scenes preserve vehicle spacing and complete queue
+crossings to footways. The scene preserves vehicle spacing and complete queue
 geometry, subject to the separate 2,000-vehicle renderer cap. Existing station
 locations remain anchored to their physical SUMO stops.
 
@@ -407,7 +406,7 @@ godot --headless --path visualizer --script res://tools/validate_crossings.gd
 godot --headless --path visualizer --script res://tools/validate_live_traffic.gd
 godot --headless --path visualizer --script res://tools/validate_street_details.gd
 godot --headless --path visualizer --script res://tools/validate_transit.gd
-godot --path visualizer --script res://tools/preview_crossings.gd -- corridor /tmp/crossings.png 326 14.5
+godot --path visualizer --script res://tools/preview_crossings.gd -- /tmp/crossings.png 326 14.5
 ```
 
 The seeded 420-second runs exercised 148 crossing pedestrians across both
@@ -593,15 +592,15 @@ street life and landmarks included:
 | Street level, looking north | 18,527 → 12,086 | 12.2 M → 8.7 M |
 | Shop frontage | 8,322 → 5,843 | 6.3 M → 4.8 M |
 
-`tools/preview_views.gd` renders any number of named camera views of either
-scene in one launch:
+`tools/preview_views.gd` renders any number of named camera views of the
+corridor scene in one launch:
 
 ```sh
-godot --path visualizer --script res://tools/preview_views.gd -- corridor /tmp/out 13 0 \
+godot --path visualizer --script res://tools/preview_views.gd -- /tmp/out 13 0 \
   "aerial=-150,120,130>0,0,300@60" "apron=-10.5,1.7,95>-12.5,1.6,140@66"
 ```
 
-Arguments are the scene, an output directory, the hour, the weather index and
+Arguments are an output directory, the hour, the weather index and
 then `name=from>look_at[@fov]` for each view. A recorded crossing replay in
 `/private/tmp`, when present, supplies traffic.
 
@@ -682,8 +681,7 @@ carriageway, and vehicles fade in over the last 35 m as they enter the window
 and out as they leave. The network, routes, SUMO positions, the controller and
 the HUD and dashboard counts are untouched and still cover every vehicle. One
 consequence: a queue longer than a visible approach (about 420 m on the main
-road, 370 m on the cross streets) continues out of sight. The single junction
-still draws its full roads.
+road, 370 m on the cross streets) continues out of sight.
 
 **Weather.** Harmattan is removed. The modes are 0 Clear, 1 Overcast, 2 Rain
 in `WeatherManager`, the HUD, the tools and the validators.
@@ -728,7 +726,7 @@ Controls added or changed (`DroneController.gd`):
   one along the corridor when already at one.
 - **?** / F1 toggle the controls card.
 - Corridor flight stays within `CorridorGeometry.VIEW` grown by 260 m, over the
-  drawn town and its approaches; the single junction keeps its 3.6 km square.
+  drawn town and its approaches.
   Hitting the ceiling or the edge is reported as an alert instead of an
   obstacle.
 - The rotor buzz is quiet at hover (about −38 dB), rises a little with speed
@@ -739,8 +737,8 @@ Controls added or changed (`DroneController.gd`):
 `validate_drone.gd` now also checks the map's roads, buildings and junctions,
 heading-up placement (ahead is up, north is left when facing east), the place
 readout, the J hop and its order, the ? toggle, and the ceiling and edge
-limits. `tools/preview_drone_hud.gd` captures the HUD at named positions in
-either scene; `yaw` 180 faces north and 90 east.
+limits. `tools/preview_drone_hud.gd` captures the HUD at named positions;
+`yaw` 180 faces north and 90 east.
 
 ## Filling stations and billboards — 17 November 2026
 
@@ -776,8 +774,7 @@ at the back of the footway, so nothing stands in a driveway. The way in is the
 driveway that near-side traffic reaches first (traffic drives on the right).
 The canopy soffit, fascia, mart and pylon light up at night through the
 scene's existing glow materials and three forecourt lights per station. Prices
-(GH₵ 14.95 super, 15.60 diesel, 13.20 LPG per kg) are illustrative. The single
-junction keeps its earlier small station.
+(GH₵ 14.95 super, 15.60 diesel, 13.20 LPG per kg) are illustrative.
 
 **Billboards** (`BillboardBuilder.gd`, sites in `StreetSignLayout.gd`):
 

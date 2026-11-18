@@ -1,8 +1,8 @@
 # Traffic intelligence and visual independence
 
 The active TrafIQ product is the N6 corridor: J0 Achimota, J1 Asylum Down and
-J2 Nima. Single-junction code and checkpoints are retained as historical and
-shared dependencies; they are not a second active product.
+J2 Nima. The single-junction visualizer was removed; its AI research code and
+checkpoints are retained for reproducing historical results only.
 
 ## The boundary
 

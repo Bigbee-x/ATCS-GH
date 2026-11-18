@@ -1,5 +1,5 @@
 extends RefCounted
-## Roadside life for both scenes: traders under umbrellas, table-top sellers,
+## Roadside life for the corridor town: traders under umbrellas, table-top sellers,
 ## hawkers with head pans, okada riders, hand carts, signboard clusters and the
 ## open drain that runs behind the footway. Everything here is batched scenery
 ## drawn through the streetscape kit. None of it is simulated traffic or a SUMO

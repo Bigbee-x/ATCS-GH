@@ -1,7 +1,7 @@
 extends Control
 ## Corridor entry point. Presentation never supplies traffic observations or actions.
 const SCENE_CORRIDOR := "res://scenes/CorridorMain.tscn"
-const CORRIDOR_SERVER: int = 2  # Stable ServerManager enum; legacy files remain readable.
+const CORRIDOR_SERVER: int = 2  # ServerManager.ServerType.CORRIDOR
 const BG := Color("111111")
 const PANEL := Color("191919")
 const BORDER := Color("373737")

@@ -12,10 +12,6 @@ const MODEL_Y_OFFSET := -0.30
 const MODEL_YAW_OFFSET := PI
 const AMBULANCE_MODEL: PackedScene = preload("res://assets/vehicles/ambulance.glb")
 
-# ── Corridor mode ────────────────────────────────────────────────────────────
-## True in the corridor scene; positions map through its exported network.
-var corridor_mode: bool = false
-
 # ── Animation ────────────────────────────────────────────────────────────────
 const LERP_SPEED: float = 5.0     ## Position/rotation interpolation speed
 const FADE_SPEED: float = 4.0     ## Fade-in/fade-out speed
@@ -59,9 +55,8 @@ var _is_dusk: bool = false
 # ═════════════════════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	## Attach the traffic soundscape (engine emitters + horns + wash). A child
-	## of this node so it ships in both scenes with zero .tscn wiring; it reads
-	## vehicles via audio_snapshot().
+	## Attach the street sound (horns, crickets, birds). A child of this node
+	## so it needs no .tscn wiring; it reads vehicles via audio_snapshot().
 	var traffic_audio := preload("res://scripts/TrafficAudio.gd").new()
 	traffic_audio.name = "TrafficAudio"
 	add_child(traffic_audio)
@@ -274,19 +269,8 @@ func _set_lights_visible(veh_node: Node3D, lights_on: bool) -> void:
 		if cname.begins_with("Headlight") or cname.begins_with("Taillight"):
 			child.visible = lights_on
 
-func set_corridor_mode(enabled: bool) -> void:
-	## Switch between single-junction and corridor coordinate mapping.
-	corridor_mode = enabled
-	if enabled:
-		MAX_VEHICLES = 2000  # Metric corridor retains queues; no compressed-space tail culling.
-		print("[VehicleManager] Corridor mode enabled (shared road layout, max=%d)" % MAX_VEHICLES)
-
-
 func update_vehicles(data: Dictionary) -> void:
 	## Receive the full state packet and sync vehicles with SUMO data.
-	# Auto-detect corridor mode from server data
-	if data.get("mode", "") == "corridor" and not corridor_mode:
-		set_corridor_mode(true)
 	var vehicle_list: Array = data.get("vehicles", []).duplicate()
 	# A busy overview may hit the rendering cap; keep station services visible.
 	vehicle_list.sort_custom(func(a, b): return a.has("station_id") and not b.has("station_id"))
@@ -301,7 +285,7 @@ func update_vehicles(data: Dictionary) -> void:
 			_active[vid]["snaps"].clear()
 	_clock.feed(t)
 
-	var display_positions := Layout.vehicle_positions(vehicle_list, corridor_mode)
+	var display_positions := Layout.vehicle_positions(vehicle_list)
 	for v in vehicle_list:
 		var vid: String = str(v.get("id", ""))
 		if vid.is_empty():
@@ -314,8 +298,7 @@ func update_vehicles(data: Dictionary) -> void:
 		var pos: Vector3 = display_positions[vid]
 		# Curbside stop alignment is visual only; longitudinal motion remains SUMO's.
 		if v.has("station_id") and v.has("bay_x"):
-			# Parking bays have an explicit lateral presentation offset. Curbside
-			# single-junction stops retain SUMO's actual lane position.
+			# Parking bays have an explicit lateral presentation offset.
 			var remaining: float = float(v.get("stop_distance",10000.0))
 			var approach: float = smoothstep(18.0,4.0,remaining) if remaining >= 0 else 1.0-smoothstep(0.0,12.0,-remaining)
 			if absf(remaining) < 85:
@@ -391,7 +374,7 @@ func _make_room_for_transit() -> void:
 # ═════════════════════════════════════════════════════════════════════════════
 
 func _sumo_to_godot(sx: float, sy: float) -> Vector3:
-	return Layout.map_position(sx, sy, corridor_mode)
+	return Layout.map_position(sx, sy)
 
 
 func _sumo_angle_to_godot(angle_deg: float) -> float:
@@ -420,9 +403,9 @@ func _spawn_vehicle(vid: String, pos: Vector3, rot: float, vtype: String) -> voi
 		node = _acquire_car(vid, vtype)
 
 	if node.has_node("Coach"):
-		node.get_node("Coach").set_metric_dimensions(Layout.Metric.vehicle_size(vtype,corridor_mode))
+		node.get_node("Coach").set_metric_dimensions(Layout.Metric.vehicle_size(vtype))
 	else:
-		node.scale = Vector3.ONE*(Layout.Metric.vehicle_size(vtype,corridor_mode).z/2.0)
+		node.scale = Vector3.ONE*(Layout.Metric.vehicle_size(vtype).z/2.0)
 	node.position = pos
 	node.rotation.y = rot
 	node.visible = true
@@ -618,5 +601,5 @@ func _set_node_opacity(node: Node3D, alpha: float) -> void:
 func _get_boundary_fade(pos: Vector3) -> float:
 	# Network positions are never altered. The corridor draws a window of its
 	# 1.5 km approaches (CorridorGeometry.VIEW): vehicles fade in as they enter
-	# it and out as they leave. The single junction still shows everything.
-	return Layout.Metric.view_fade(pos, corridor_mode)
+	# it and out as they leave.
+	return Layout.Metric.view_fade(pos)

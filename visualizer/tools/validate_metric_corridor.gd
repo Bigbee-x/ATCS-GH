@@ -14,14 +14,14 @@ func run() -> void:
 	var cars: Array = []
 	for i in range(40):
 		cars.append({"id":str(i),"type":"car","x":1504.8,"y":1787.1-i*7.0,"angle":0.0,"lane":"ACH_J0toJ1_1","lane_position":277.1-i*7.0,"from_junction":"J0","edge":"ACH_J0toJ1"})
-	var mapped := Layout.vehicle_positions(cars,true)
+	var mapped := Layout.vehicle_positions(cars)
 	check(mapped.size() == 40, "Full 40-vehicle queue must remain visible")
 	for i in range(1,40): check(is_equal_approx(mapped[str(i-1)].z-mapped[str(i)].z,7.0), "Queue gaps must remain 7 metres")
 	for j in range(3):
 		for arm in range(4):
 			var c := Net.crossing(j,arm)
 			check(c.width == 4, "Four-metre crossing width")
-			check(is_equal_approx(Layout.stop_distance(true,j,arm)-Layout.crossing_distance(true,j,arm),2), "Stop bar must be outside crossing")
+			check(is_equal_approx(Layout.stop_distance(j,arm)-Layout.crossing_distance(j,arm),2), "Stop bar must be outside crossing")
 	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	check(scene.get_node("UI/UIRoot").get_script() != null, "UI script failed to load")
@@ -29,7 +29,6 @@ func run() -> void:
 	current_scene = scene
 	scene.set_process(false)
 	await process_frame
-	check(scene.get_node("PedestrianManager").corridor_mode, "Scene startup must configure metric pedestrians")
 	var fleet: Node = scene.get_node("VehicleManager")
 	fleet.update_vehicles({"mode":"corridor","sim_time":1.0,"vehicles":cars})
 	await process_frame
@@ -56,7 +55,7 @@ func run() -> void:
 	var size: Vector3 = fleet._active["0"].node.get_node("Coach").scale
 	var bounds: AABB = fleet._active["0"].node.get_node("Coach")._body.mesh.get_aabb()
 	check(is_equal_approx(size.z*bounds.size.z,4.5),"Car body must match 4.5 m length")
-	for spec in preload("res://scripts/TransitLayout.gd").stations(true):
+	for spec in preload("res://scripts/TransitLayout.gd").stations():
 		check(is_equal_approx(float(spec.z),float(spec.sumo_y)-1500),"Station must keep physical SUMO location")
 		check(absf(spec.bay_x)-Net.vehicle_size("trotro").x*0.5 > 7.9,"Boarding bus must clear road and footway")
 	for lamp in scene.get_node("Intersection")._street_lights:

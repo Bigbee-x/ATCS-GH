@@ -29,7 +29,6 @@ const LIVE_AD: Dictionary = {"bg": Color("0d1b26"), "accent": Color("f59a50"), "
 # a lower board is enough. Sites may override it with "bottom".
 const PANEL_BOTTOM := 13.0
 const SLIDE_SECONDS := 7.0
-@export var corridor_mode: bool = true
 var _print_materials: Array[StandardMaterial3D] = []
 var _floodlights: Array[SpotLight3D] = []
 var _lettering: Array[Label3D] = []
@@ -40,7 +39,7 @@ static var _art_cache: Dictionary = {}
 static var _bold: SystemFont
 
 func _ready() -> void:
-	for spec in Layout.billboards(corridor_mode):
+	for spec in Layout.billboards():
 		match str(spec.get("kind", "unipole")):
 			"vee":
 				_vee(spec)
@@ -48,8 +47,8 @@ func _ready() -> void:
 				_led(spec)
 			_:
 				_unipole(spec)
-	var centers: Array = [0.0, 300.0, 600.0] if corridor_mode else [0.0]
-	var streets: Array = ["AGGREY ST", "ASYLUM DOWN", "NIMA ROAD"] if corridor_mode else ["AGGREY ST"]
+	var centers: Array = [0.0, 300.0, 600.0]
+	var streets: Array = ["AGGREY ST", "ASYLUM DOWN", "NIMA ROAD"]
 	for i in range(centers.size()):
 		var offset: float = 10.2
 		_wayfinding(Vector3(offset, 0, centers[i] + 10.0), 0.0, streets[i], "NSAWAM RD")
@@ -59,7 +58,7 @@ func _ready() -> void:
 		clock.time_changed.connect(_time_changed)
 		_time_changed(clock.time_of_day)
 	set_process(not _screen.is_empty())
-	print("[StreetSigns] ", Layout.billboards(corridor_mode).size(), " billboards; ", centers.size() * 2, " direction signs")
+	print("[StreetSigns] ", Layout.billboards().size(), " billboards; ", centers.size() * 2, " direction signs")
 
 func _process(delta: float) -> void:
 	_slide_time += delta
@@ -273,7 +272,7 @@ func _live_copy(parent: Node3D, size: Vector2) -> void:
 			if node == null or not is_instance_valid(node) or float(info.get("speed", 0.0)) >= 0.5:
 				continue
 			for j in range(3):
-				var centre: Vector3 = Net.center(j, true)
+				var centre: Vector3 = Net.center(j)
 				var at: Vector3 = node.global_position
 				if Vector2(at.x - centre.x, at.z - centre.z).length() < 140.0:
 					counts[j] += 1

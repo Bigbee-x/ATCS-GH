@@ -209,7 +209,6 @@ def build_network(corridor: bool = False):
         _run_netconvert(netconvert, NODES_FILE, EDGES_FILE,
                         OUTPUT_NET, "single junction",
                         connections=CONNECTIONS_FILE)
-        subprocess.run([sys.executable, str(Path(__file__).with_name("export_corridor_geometry.py")), "--single"], check=True)
         print("\n" + "=" * 60)
         print("  Network ready. Next steps:")
         print("  1.  python scripts/run_baseline.py")

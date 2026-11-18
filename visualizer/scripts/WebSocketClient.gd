@@ -32,7 +32,7 @@ signal connection_changed(is_connected: bool)
 signal mode_changed(data: Dictionary)
 
 # ── Configuration ────────────────────────────────────────────────────────────
-## WebSocket server URL (Python visualizer_server.py)
+## WebSocket server URL (Python corridor_visualizer_server.py)
 @export var server_url: String = "ws://localhost:8765"
 ## Seconds to wait before retrying after a failed connection
 @export var reconnect_delay: float = 3.0

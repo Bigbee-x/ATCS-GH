@@ -103,9 +103,9 @@ function render() {
     const modes = {ai: 'Adaptive AI', baseline: 'Fixed timer', demo: 'Demo controller'};
     text('controlMode', modes[model.controlMode] || 'Awaiting controller');
     document.querySelector('.decision-mark').textContent = {ai:'AI', baseline:'FT', demo:'DM'}[model.controlMode] || '—';
-    text('networkTitle', model.mode === 'corridor' ? 'Corridor overview.' : model.mode === 'single' ? 'Junction overview.' : 'Traffic overview.');
+    text('networkTitle', model.mode === 'corridor' ? 'Corridor overview.' : 'Traffic overview.');
     text('networkSubtitle', model.mode === 'corridor' ? 'N6 Nsawam Road · Accra · Three junctions, one live picture.' : 'Your road network, signals and AI decisions in one place.');
-    text('mapNetworkName', model.mode === 'corridor' ? 'N6 CORRIDOR' : 'ACHIMOTA');
+    text('mapNetworkName', 'N6 CORRIDOR');
     const m = model.metrics;
     text('kpiActive', number(m.active_vehicles));
     text('kpiQueue', number(m.current_stopped_vehicles));

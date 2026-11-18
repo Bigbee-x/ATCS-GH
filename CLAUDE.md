@@ -16,12 +16,23 @@ are compatibility contracts, not display branding.
 Interface branding is **monochrome with an orange accent**, not green. The
 corridor scene uses `CorridorHUD.gd` with collapsible Traffic/Scene/Controls
 inspectors; see `docs/corridor-interface.md`. Preserve its measured-data and
-selected-junction command contracts. `UI.gd` is legacy single-junction UI.
+selected-junction command contracts. The old single-junction `UI.gd` is gone.
 
-**N6 corridor only:** J0 Achimota → J1 Asylum Down → J2 Nima. The redesigned
-launcher has one corridor launch/resume action; the single-junction experience
-is retired from the product. Keep legacy files/checkpoints for historical
-reproduction and shared dependencies, not as a new development target.
+**N6 corridor only:** J0 Achimota → J1 Asylum Down → J2 Nima. The launcher has
+one corridor launch/resume action. **The single-junction visualizer was removed
+on 18 Nov 2026**: `Main.tscn`/`Main.gd`, `Intersection.gd`, `UI.gd`,
+`MetricsChart.gd`, `PlayerController.gd` (V walking), `assets/network/single.json`,
+`scripts/visualizer_server.py` and `validate_metric_single.gd`, plus every
+single-only branch in scripts, tools, Python validators and the live dashboard.
+Godot preview tools no longer take a scene argument. The single-junction AI
+research stays so the historical results can be reproduced: `ai/traffic_env.py`,
+`train_agent.py`, `run_baseline.py`, `multi_seed_eval.py`, `ai/best_model.pth`,
+`simulation/intersection.*` and `simulation/scenarios/`. Two files keep a dead
+single-junction branch on purpose: `visualizer/assets/transit/stations.json`
+(its `single` key) and `scripts/trotro_service.py` (`corridor=False`). Both are
+hashed into `train_corridor_deployment.py`'s resume contract and
+`validate_corridor_candidates.py`'s audit fingerprints, so editing them would
+block resuming a paused training run and re-run every cached audit case.
 
 The policy/runtime is Python + SUMO (`ai/corridor_env.py`,
 `ai/corridor_controller.py`, `scripts/corridor_runtime.py`); the three shipped
@@ -72,9 +83,8 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   `_per_scenario_baselines.py`); the CLI exposes only `--tuned`/`--scenario`.
 - `scripts/_per_scenario_baselines.py` → `data/scenario_baselines.csv` (the
   per-scenario "naive timer to beat", used for grading).
-- `scripts/visualizer_server.py` — SUMO↔Godot WebSocket bridge. `--baseline`
-  for fixed-timer mode; default = AI (`ai/best_model.pth`); falls back to
-  baseline if the model is missing/incompatible.
+- `scripts/visualizer_server.py` — the single-junction SUMO↔Godot bridge;
+  removed 18 Nov 2026. The live bridge is `scripts/corridor_visualizer_server.py`.
 - Launcher gotcha (PR #21–#22): the Flask dashboard is local **HTTP**; Osborn's
   default browser is Safari with **HTTPS-Only on**, which refuses http:// URLs
   (and resolves localhost→::1 while Flask binds IPv4). So `ServerManager.gd`
@@ -113,15 +123,11 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   otherwise. `validate_street_details.gd` checks all of this.
   Filling stations carry the project's own "Sankofa" fuel brand, not a real retailer. The
   corridor's three are metre-scale `FuelStation.gd` stations (see "Filling stations and
-  billboards" below); the single junction keeps the small `AccraStreetscape.filling_station`
-  (placed by `EnvironmentBuilder._place_petrol_station`), reached by an access lane off
-  Achimota Forest Rd. Stations sit so street lamps land on kerb strips, not driveways.
+  billboards" below). Stations sit so street lamps land on kerb strips, not driveways.
   The football grounds come from `AccraStreetscape.football_ground` (stand on the side away
-  from the junction; masts register night lights in `_stadium_lights`), and both scenes'
-  utility poles from `PowerLines.gd`. `EnvironmentBuilder._infill_lots` runs just before the
-  backdrop: it rasterises everything built so far (kit batches, scene meshes, exclusion
-  zones, plots, arterials, airport) and fills what is left with homes, sheds, smallholdings
-  and greenery, so anything new must exist (or reserve its zone) before that call. Ground
+  from the junction; masts register night lights in `_stadium_lights`), and the utility
+  poles from `PowerLines.gd`. (The raster infill `_infill_lots` and the backdrop went with
+  the single-junction scene; the corridor town is laid out by `CityDistrictBuilder`.) Ground
   shader kinds 7 (mown turf) and 8 (bare laterite) were added for the pitch, tracks and farms.
   **K** now paints each sensor's road footprint (wide camera, thermal, tele, radar) from
   its true field of view, head height and 10° tilt; ranges are shortened to the scene
@@ -168,20 +174,16 @@ hard-coded override, not learned — removing it makes the AI's results honest).
 ## Metric renderers (15 Nov 2026)
 
 This supersedes the historical compressed-corridor geometry notes above.
-`CorridorGeometry.gd` reads `visualizer/assets/network/corridor.json` or
-`single.json` (its optional `corridor` argument defaults to true), exported
-read-only from the existing SUMO network by `scripts/export_corridor_geometry.py`.
+`CorridorGeometry.gd` reads `visualizer/assets/network/corridor.json`, exported
+read-only from `simulation/corridor.net.xml` by `scripts/export_corridor_geometry.py`.
 One scene unit is one metre; junction Z anchors are 0/300/600. Roads, stop bars,
 crossings, vehicles and pedestrians share those coordinates. Do not reintroduce
 the old 0/30/60 mapping or truncate queues to fit it. `MetricRoadBuilder.gd`
 builds network surfaces; `EnvironmentBuilder._build_metric_corridor` sets scenery.
-The single-junction scene also uses its actual network geometry; decorative
-neighbourhood/airport layouts remain separate. Export single.json with
-`--single`; both exports support `--check`. Main.gd ground navigation uses
-metric body/camera dimensions and generated footway collision.
+Decorative neighbourhood/airport layouts remain separate. `--check` detects a
+stale export.
 
-Run exporter `--check` for both modes, `validate_metric_single.gd`,
-`validate_metric_corridor.gd`, `validate_zoning.gd`,
+Run exporter `--check`, `validate_metric_corridor.gd`, `validate_zoning.gd`,
 `validate_transit.gd`, `validate_crossings.gd` and `validate_live_traffic.gd` for
 related changes. Generate crossing replays with `validate_crossing_safety.py`.
 On restricted macOS runs, give Godot a writable `--log-file` under `/private/tmp`.
@@ -287,8 +289,8 @@ all three: **morning 14.0s (−90%), evening 11.1s (−92%), off_peak 3.4s (−8
 more robust than the morning-only model (16.4s evening / 4.7s off_peak).
 Deployable models force-tracked at `ai/checkpoints/corridor/best_J{0,1,2}.pth`
 (morning-only backup in `_v1_morning_only/`; re-eval per scenario with
-`eval_corridor.py --route <scenario>.rou.xml`). Separate module — the single
-junction is still the flagship.
+`eval_corridor.py --route <scenario>.rou.xml`). (At the time the single junction
+was the flagship; the corridor is now the only product.)
 
 ## Git
 Default branch `main`; flagship merged via PR #1 (`5eff94f`); v4 (emergency
@@ -345,7 +347,7 @@ untouched. Full notes: the last section of `docs/streetscape.md`.
   the open drain. Batched scenery only, never on a carriageway or footway,
   never counted as SUMO pedestrians or vehicles.
 - **Trading apron**: shop fronts stand `_frontage_setback` behind the footway
-  (7 m corridor, 6 m single). Lamps and poles keep the first strip, then the
+  (7 m). Lamps and poles keep the first strip, then the
   corridor's drain, then swept earth with traders. `CityDistrictBuilder.
   _reserved()` keeps infill 8.9 m off the arterials for that reason; pass
   `roadside = true` only for boards, riders and shade trees.
@@ -355,9 +357,9 @@ untouched. Full notes: the last section of `docs/streetscape.md`.
   telecom masts, the lorry park beside the market, three metre-scale office
   towers and 16 × 12 m apartment blocks.
 - **Ground**: GREEN, by the user's choice on 17 Nov 2026 (asked between the
-  red-brown rework and the green ground of PR #29). Kind 3 (single) is
-  rainy-season grass, olive where it dries, laterite only in small worn
-  patches. Kind 10 (corridor plane, tint `4f6a33`) is green savanna. Inside the
+  red-brown rework and the green ground of PR #29). Kind 10 (corridor plane,
+  tint `4f6a33`) is green savanna; kind 3 was the removed single scene's grass
+  and is unused. Inside the
   `town_rect` uniform (frayed edge) it is still mostly grass, worn to swept
   laterite in broad patches. Red earth stays in the roadside aprons, shoulders,
   yards and tracks, and the paved districts stay paved. Do not turn the open

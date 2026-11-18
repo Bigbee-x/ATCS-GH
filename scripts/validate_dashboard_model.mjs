@@ -65,37 +65,6 @@ test('junction wait is weighted from measured approach sums, including zero-vehi
     assert.equal(model.history[0].junctions.J0.wait, 9);
 });
 
-test('single-junction nested approach telemetry supplies current waits and chart samples', () => {
-    const model = new LiveModel();
-    const approaches = {
-        north: {vehicles: 2, stopped: 1, waiting_sum_seconds: 6, mean_wait_seconds: 3},
-        east: {vehicles: 10, stopped: 3, waiting_sum_seconds: 120, mean_wait_seconds: 12},
-        south: {vehicles: 4, stopped: 2, waiting_sum_seconds: 18, mean_wait_seconds: 4.5},
-        west: {vehicles: 0, stopped: 0, waiting_sum_seconds: 0, mean_wait_seconds: 0},
-    };
-    const update = {type: 'vehicle_update', sim_time: 20, mode: 'single', telemetry_schema: 2,
-        avg_wait: 570.44, queues: {north: 1, east: 3, south: 2, west: 0},
-        traffic_metrics: {approaches, current_mean_wait_seconds: 9, incoming_vehicles: 16,
-            current_stopped_vehicles: 6, active_vehicles: 50, vehicles_completed: 10, sample_time: 20}};
-    model.ingest(update);
-    assert.equal(model.mode, 'single');
-    assert.deepEqual(model.junctions.J0.approaches, approaches);
-    assert.equal(model.junctions.J0.currentWait, 9);
-    assert.equal(model.history[0].junctions.J0.wait, 9);
-    assert.equal(model.history[0].junctions.J0.queue, 6);
-    assert.equal(model.junctions.J0.approaches.east.mean_wait_seconds, 12);
-});
-
-test('legacy single-junction episode score is never drawn as current mean wait', () => {
-    const model = new LiveModel();
-    model.ingest({type: 'state_update', sim_time: 100, mode: 'ai', avg_wait: 570.44,
-        vehicles_completed: 15, queues: {north: 1, east: 2, south: 3, west: 4}});
-    assert.equal(model.metrics.current_mean_wait_seconds, null);
-    assert.equal(model.history[0].junctions.J0.wait, null);
-    assert.equal(model.metrics.current_stopped_vehicles, 10);
-    assert.equal(model.metrics.vehicles_completed, 15);
-});
-
 test('an empty corridor packet is missing queue data, not a measured empty road', () => {
     const model = new LiveModel();
     model.ingest({type: 'state_update', mode: 'corridor', sim_time: 10, junctions: {}});
@@ -212,16 +181,6 @@ test('completion retains final data instead of clearing the dashboard', () => {
     assert.equal(model.status(true, 1100).key, 'complete');
     assert.equal(model.history.length, 1);
     assert.equal(model.metrics.vehicles_completed, 100);
-});
-
-test('switching corridor to single-junction removes unrelated junction state', () => {
-    const model = new LiveModel();
-    model.ingest(packet(100));
-    model.ingest({type: 'state_update', sim_time: 101, mode: 'ai', phase: 3,
-        traffic_metrics: {active_vehicles: 11, vehicles_completed: 5}});
-    assert.deepEqual(Object.keys(model.junctions), ['J0']);
-    assert.equal(model.mode, 'single');
-    assert.equal(model.history.length, 1);
 });
 
 test('partial phase updates cannot retain a stale phase label', () => {

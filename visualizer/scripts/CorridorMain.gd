@@ -60,8 +60,6 @@ var _camera_pivot: Vector3 = Vector3(0, 0, 300.0)  # Center on J1 in metres
 var _packets_received: int = 0
 var _last_update_time: float = 0.0
 
-# (removed unused _corridor_mode_set flag)
-
 
 # ═════════════════════════════════════════════════════════════════════════════
 # LIFECYCLE
@@ -105,11 +103,6 @@ func _ready() -> void:
 
 	# ── Connect server mode-change signal ───────────────────────────────
 	ws_client.mode_changed.connect(_on_mode_changed)
-
-	# Enable corridor mode on subsystems
-	vehicle_manager.set_corridor_mode(true)
-	pedestrian_manager.set_corridor_mode(true)
-	ui.set_corridor_mode(true)
 
 	# ── Atmosphere: day/night + weather + clouds (mirrors Main.gd) ───────
 	tod_manager.sun = $DirectionalLight3D

@@ -20,8 +20,9 @@ Restart the simulator and dashboard together after updating to the new branding.
 ## Historical results (greedy policy, full 2-hour scenarios, 5 seeds)
 
 These retained results predate the current deployment audit. They are not a claim
-that today's supervised corridor passes every case. The single-junction product
-is retired; its results and checkpoints remain for reference.
+that today's supervised corridor passes every case. The single-junction
+visualizer has been removed; its training and evaluation code, results and
+checkpoints remain so these numbers can still be reproduced.
 
 The deployable models are evaluated frozen (ε = 0) against protected-left
 fixed-timer baselines. **Mean ± std across 5 seeds — the AI beats the timer on
@@ -75,19 +76,19 @@ a model for a new junction in hours on a laptop (full corridor training:
   queues/speeds/waits and picks the next signal phase every 5 s from a
   protected-left action set — `HOLD / NS_THROUGH / NS_LEFT / EW_THROUGH /
   EW_LEFT`. No all-green phases (permissive lefts deadlock the junction box).
-- **Godot 4 visualiser**: a procedural 3D Accra — zoned township, billboards,
-  airport, day/night + weather, traffic sounds, a free-fly camera drone — fed
-  live over WebSocket, with an in-scene analytics panel and a Flask dashboard.
+- **Godot 4 visualiser**: a procedural 3D Accra corridor town — shops,
+  traders, filling stations, billboards, airport, day/night + weather, street
+  sound, a free-fly camera drone — fed live over WebSocket, with an in-scene
+  corridor HUD and a Flask dashboard.
 
 ```
                                ┌─────────────────────────────────┐
                                │  Godot 4 visualiser (3D client) │
-                               │  LauncherMenu → Single/Corridor │
+                               │  LauncherMenu → N6 corridor     │
                                └───────────────┬─────────────────┘
                                                │ WebSocket :8765
  SUMO microsim ◀──TraCI──▶ Python server ──────┤
- (intersection /           (visualizer_server.py /
-  corridor.sumocfg)         corridor_visualizer_server.py)
+ (corridor.sumocfg)        (corridor_visualizer_server.py)
                                                │
                                ┌───────────────▼─────────────────┐
                                │  Flask dashboard  :5050         │
@@ -194,29 +195,32 @@ training: `corridor_morning` (S→N heavy), `corridor_evening` (the N→S flip),
 
 Procedural architecture, surface shaders and generated audio, with bundled vehicle models:
 
-- **Detailed Accra streetscape** in both scenes: hipped metal roofs, balconies,
-  shop shutters and signs, framed windows, compound gates, rooftop tanks,
-  branching trees and palms, weathered road/plaster materials, and wet surfaces
-  in rain. Perspective overview with **P** for plan view. See
+- **Roads that match SUMO metre for metre**: one scene unit is one metre, and
+  stop bars, crossings, vehicles and pedestrians share the network's
+  coordinates. The drawn window ends in forest at both ends of the corridor.
+- **Accra corridor town**: a paved business quarter between J0 and J1, a civic
+  band to J2, homes and workshops north of J2 and the market south of J0 —
+  storey shops under verandahs, lock-ups, container kiosks, roadside traders,
+  three Sankofa filling stations, a footbridge, telecom masts, a lorry park and
+  a two-stand airport. Perspective overview with **P** for plan view. See
   [`docs/streetscape.md`](docs/streetscape.md).
-- **Zoned township** around the corridor: residential compounds, glass office
-  towers, industrial yard, school + football pitch, hospital campus + GOIL
-  filling station, market, and a KOTOKA-style airport with lit runway.
-- **Brand billboards** (MTN, Telecel, GCB, Voltic, Guinness, Fan Ice, GOIL,
-  Melcom + Valiborn) that glow at night.
-- **Atmosphere**: day/night cycle, weather (rain/fog/overcast) with
-  headlight behaviour, drifting clouds, street + utility poles, gutters.
+- **Billboards** at six sites: unipoles that clear the rooftops, V-boards at
+  both gateways and a digital screen at J1 with a live queue slide. Brands are
+  invented, plus Valiborn's own; faces are lit at night.
+- **Atmosphere**: day/night with lit roads and lamp pools, weather (clear,
+  overcast, rain), drifting clouds, street lamps and power lines.
 - **Smooth traffic**: vehicle motion is snapshot-interpolated against the
   packets' sim-time (`SnapClock.gd`) — 60 fps motion from 1 Hz data, no
   stutter; launcher runs the sim at 1.5× for a lively pace.
-- **Traffic soundscape**: per-vehicle engine audio (petrol + trotro diesel)
-  that follows SUMO speeds with doppler, congestion-driven horns, and a
-  moving-traffic wash — all synthesised at startup.
+- **Street sound**: occasional horns near the camera, night crickets and day
+  birds. There is no engine loop; **M** mutes everything.
 - **Camera drone**: press **H** — smooth assisted flight, three speed presets,
-  building collisions, chase/gimbal views, lens zoom, compass and minimap.
+  building collisions, chase/gimbal views, lens zoom and a heading-up map with
+  live traffic. **J** jumps to the next junction and **?** shows the controls.
   **Tab** hovers for dashboard access; flight position resumes across toggles.
-- **Corridor overview panel**: per-approach queue bars, a green-wave strip,
-  live *"Beating fixed timer by N%"* badge, phase timers, throughput.
+- **Corridor HUD**: a status bar and J0/J1/J2 strip, with Traffic, Scene and
+  Controls inspectors for phases, decisions, queues, waits and crossings. See
+  [`docs/corridor-interface.md`](docs/corridor-interface.md).
 
 See [`visualizer/README.md`](visualizer/README.md) for controls and protocol.
 
@@ -227,13 +231,13 @@ See [`visualizer/README.md`](visualizer/README.md) for controls and protocol.
 ```
 TrafIQ/
 ├── ai/                     # envs + agent + deployable models
-│   ├── traffic_env.py         # single junction (41-dim, 5 actions)
+│   ├── traffic_env.py         # single-junction research env (41-dim, 5 actions)
 │   ├── corridor_env.py        # corridor (46-dim/junction, 5 actions)
 │   ├── dqn_agent.py           # Double-DQN
-│   ├── best_model.pth         # deployable single-junction model
+│   ├── best_model.pth         # single-junction research model
 │   └── checkpoints/corridor/best_J{0,1,2}.pth   # deployable corridor models
 ├── simulation/             # SUMO networks + demand
-│   ├── intersection.*         # single-junction net/config
+│   ├── intersection.*         # single-junction research net/config
 │   ├── corridor.*             # corridor net/config
 │   ├── corridor_routes*.rou.xml   # corridor scenarios (morning/evening/offpeak)
 │   └── scenarios/             # single-junction scenarios (5)

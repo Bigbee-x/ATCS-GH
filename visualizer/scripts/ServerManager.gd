@@ -1,9 +1,9 @@
 extends Node
 ## Autoload singleton that manages the lifecycle of Python SUMO servers.
 ##
-## Spawns visualizer_server.py or corridor_visualizer_server.py as a
-## background process, redirecting stdout/stderr to a log file. Monitors
-## the process via timer-based polling. Kills the process on shutdown.
+## Spawns corridor_visualizer_server.py as a background process, redirecting
+## stdout/stderr to a log file. Monitors the process via timer-based polling.
+## Kills the process on shutdown.
 ##
 ## Registered in project.godot [autoload] as "ServerManager".
 
@@ -14,7 +14,8 @@ signal server_log_updated(new_text: String)
 signal server_error(message: String)
 
 # ── Server types ────────────────────────────────────────────────────────────
-enum ServerType { NONE, SINGLE_JUNCTION, CORRIDOR }
+# CORRIDOR keeps the value 2 it has always had; 1 was the retired single-junction server.
+enum ServerType { NONE = 0, CORRIDOR = 2 }
 
 # ── Configuration ───────────────────────────────────────────────────────────
 ## Python interpreter candidates, first hit wins. Osborn's pyenv build leads
@@ -41,13 +42,11 @@ const DASHBOARD_SCRIPT := "dashboard/app.py"
 const DEFAULT_SIM_SPEED: float = 1.5
 
 const SERVER_SCRIPTS: Dictionary = {
-	ServerType.SINGLE_JUNCTION: "scripts/visualizer_server.py",
 	ServerType.CORRIDOR: "scripts/corridor_visualizer_server.py",
 }
 
 const SERVER_NAMES: Dictionary = {
 	ServerType.NONE: "None",
-	ServerType.SINGLE_JUNCTION: "Single Junction",
 	ServerType.CORRIDOR: "N6 Corridor",
 }
 

@@ -6,7 +6,6 @@ signal mode_changed(active: bool)
 const FlightHUD = preload("res://scripts/DroneHUD.gd")
 const Airframe = preload("res://scripts/DroneAirframe.gd")
 const Net = preload("res://scripts/CorridorGeometry.gd")
-@export var corridor_mode: bool = false
 const SPEEDS: Array[float] = [4.0, 12.0, 26.0]
 const SPEED_NAMES: Array[String] = ["INSPECT", "CRUISE", "FAST"]
 const BOOST_MULT: float = 1.7
@@ -20,8 +19,8 @@ const MOUSE_SENS: float = 0.0025
 const SOUND_HOVER_DB: float = -38.0
 const SOUND_FAST_DB: float = -27.0
 const SOUND_QUIET_DB: float = -60.0
-# Corridor flight stays over the drawn town and its approaches (CorridorGeometry.VIEW)
-# with this much room around them; the single junction keeps its wider square.
+# Flight stays over the drawn town and its approaches (CorridorGeometry.VIEW)
+# with this much room around them.
 const CORRIDOR_MARGIN: float = 260.0
 
 var active: bool = false
@@ -71,7 +70,7 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = _hull
 	add_child(shape)
-	_home = Vector3(0, 35, 340) if corridor_mode else Vector3(0,35,40)
+	_home = Vector3(0, 35, 340)
 	_build_rig()
 	_hud = FlightHUD.new()
 	add_child(_hud)
@@ -169,18 +168,18 @@ func return_home() -> void:
 ## Hop to a three-quarter view of a junction: the next one along the road when
 ## the drone is already at one, otherwise the nearest. Returns its index.
 func next_junction() -> int:
-	var count: int = Net.data(corridor_mode).junctions.size()
+	var count: int = Net.data().junctions.size()
 	var here := Vector2(global_position.x, global_position.z)
 	var nearest: int = 0
 	var best: float = INF
 	for j in range(count):
-		var centre: Vector3 = Net.center(j, corridor_mode)
+		var centre: Vector3 = Net.center(j)
 		var d: float = here.distance_to(Vector2(centre.x, centre.z))
 		if d < best:
 			best = d
 			nearest = j
 	var target: int = (nearest + 1) % count if best < 90.0 else nearest
-	var centre: Vector3 = Net.center(target, corridor_mode)
+	var centre: Vector3 = Net.center(target)
 	# South-west of the junction (east is −X), high enough to clear the corners.
 	var at := centre + Vector3(34.0, 30.0, -52.0)
 	while not _position_clear(at) and at.y < MAX_HEIGHT - 4.0:
@@ -309,9 +308,7 @@ func _step_flight(delta: float, intent: Vector3, boosting: bool = false, braking
 
 ## Where the drone may fly, as a ground rectangle (x, z).
 func flight_area() -> Rect2:
-	if corridor_mode:
-		return Net.VIEW.grow(CORRIDOR_MARGIN)
-	return Rect2(-1800.0, -1800.0, 3600.0, 3600.0)
+	return Net.VIEW.grow(CORRIDOR_MARGIN)
 
 func _position_clear(at: Vector3) -> bool:
 	if at.y < MIN_HEIGHT or at.y > MAX_HEIGHT or not flight_area().has_point(Vector2(at.x, at.z)):
@@ -372,7 +369,7 @@ func telemetry() -> Dictionary:
 		"position": global_position, "home": _home,
 		"home_distance": Vector2(global_position.x - _home.x, global_position.z - _home.z).length(),
 		"paused": _cursor_released or _focus_lost, "obstacle": _obstacle, "limit": _limit,
-		"boost": _boosting and _velocity.length() > 0.5, "corridor": corridor_mode}
+		"boost": _boosting and _velocity.length() > 0.5}
 
 
 func _build_rig() -> void:

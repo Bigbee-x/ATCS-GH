@@ -464,7 +464,7 @@ func _landscape() -> void:
 		var at := Vector3(rng.randf_range(-210,210),0,rng.randf_range(-173,852))
 		var plot := Rect2(at.x-3.4,at.z-3.4,6.8,6.8)
 		if _reserved(plot,false,true) or not env._plot_available(plot): continue
-		if preload("res://scripts/StreetSignLayout.gd").blocks_view(at,true): continue
+		if preload("res://scripts/StreetSignLayout.gd").blocks_view(at): continue
 		env._occupied_plots.append(plot)
 		var frame: Transform3D = kit._frame(at)
 		kit.tree(at,attempt%9 == 0,8,12,rng.randf_range(1.25,1.85))

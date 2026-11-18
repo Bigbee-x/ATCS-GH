@@ -19,7 +19,7 @@ const RADOME := Vector3(-0.055, 0.0, 0.0805)       # head-local, centre of the r
 const ROAD_TOP := 0.05                             # asphalt top (0.1 m slabs centred on y = 0)
 # Coverage shown by the K sightline view, one entry per TSH-1 sensor: its window
 # on the head (head-local), true horizontal x vertical field of view in degrees,
-# and illustrative reach. Both scenes use metres, with the radar capped
+# and illustrative reach, in metres, with the radar capped
 # at the TSH-1 design's 200 m sensing range. These overlays are visualization,
 # not measured detection probability or a calibrated physical camera model.
 # "tag" places each name label that far along its footprint, so labels don't stack.
@@ -38,13 +38,12 @@ func attach_to_intersection(intersection: Node3D) -> void:
 	var junctions: Dictionary = {}
 	for pole in intersection.get_children():
 		var pole_name := String(pole.name)
-		if pole is Node3D and (pole_name.begins_with("TrafficLight_") or pole_name.begins_with("TL_")):
-			# Single junction: TrafficLight_<approach>; corridor: TL_<junction>_<approach>.
-			var corridor: bool = pole_name.begins_with("TL_")
-			var jid: String = pole_name.get_slice("_", 1) if corridor else "J0"
+		if pole is Node3D and pole_name.begins_with("TL_"):
+			# Signal poles are named TL_<junction>_<approach>.
+			var jid: String = pole_name.get_slice("_", 1)
 			if not junctions.has(jid):
 				junctions[jid] = {}
-			junctions[jid][pole_name.get_slice("_", 2 if corridor else 1)] = pole
+			junctions[jid][pole_name.get_slice("_", 2)] = pole
 			if pole.has_node("Sensor_CCTV"):
 				continue
 			_attach(pole)

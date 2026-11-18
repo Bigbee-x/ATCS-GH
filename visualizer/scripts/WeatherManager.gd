@@ -19,7 +19,7 @@ var _rain_audio: AudioStreamPlayer
 ##   3. Layers those modifiers onto the environment/sun nodes
 ##   4. Repositions / fades the rain particle emitter to follow the camera
 ##
-## Wire via Main.gd:
+## Wired by CorridorMain.gd:
 ##   weather_manager.tod = tod_manager
 ##   weather_manager.sun = $DirectionalLight3D
 ##   weather_manager.world_env = $WorldEnvironment
@@ -35,7 +35,7 @@ const WEATHER_NAMES: Array = ["Clear", "Overcast", "Rain"]
 
 var weather: Weather = Weather.CLEAR
 
-# ── External node refs (wired by Main.gd) ───────────────────────────────────
+# ── External node refs (wired by CorridorMain.gd) ───────────────────────────
 var tod: Node                      # TimeOfDayManager
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment

@@ -68,10 +68,8 @@ export class LiveModel {
         const t = finite(packet.sim_time) ?? finite(packet.step);
         if (t === null || t < 0) return false;
         const incomingRun = packet.run_id ?? packet.run ?? null;
-        const mode = packet.mode === 'corridor' || packet.junctions ? 'corridor' : 'single';
         const restarted = (this.time !== null && t < this.time) ||
-            (this.runId !== null && incomingRun !== null && this.runId !== incomingRun) ||
-            (this.mode !== null && this.mode !== mode);
+            (this.runId !== null && incomingRun !== null && this.runId !== incomingRun);
         if (restarted) {
             this.reset();
             this.event('run', 'New run detected; observation history reset', t);
@@ -80,7 +78,7 @@ export class LiveModel {
         this.receivedAt = now;
         this.connectionReady = true;
         this.time = t;
-        this.mode = mode;
+        this.mode = 'corridor';
         this.complete = false;
         if (incomingRun !== null) this.runId = incomingRun;
         if (typeof packet.control_mode === 'string') this.controlMode = packet.control_mode;
@@ -88,14 +86,10 @@ export class LiveModel {
         this.lastPacket = packet;
         this.packets += 1;
 
-        const incoming = mode === 'corridor' ? object(packet.junctions) : {J0: packet};
+        const incoming = object(packet.junctions);
         for (const [id, value] of Object.entries(incoming)) {
             if (!/^J\d+$/.test(id)) continue;
             const raw = {...object(value)}, previous = this.junctions[id] || {};
-            // Single-junction telemetry nests its measured approaches under the
-            // canonical network metrics. Expose the same junction shape to views.
-            if (mode === 'single' && !raw.approaches && packet.traffic_metrics?.approaches)
-                raw.approaches = packet.traffic_metrics.approaches;
             const merged = {...previous, ...raw};
             if (raw.phase !== undefined && raw.phase !== previous.phase && raw.phase_name === undefined)
                 delete merged.phase_name;
@@ -130,8 +124,7 @@ export class LiveModel {
             this.metrics = Object.fromEntries(fields.map(key => [key, count(telemetry[key])]));
             this.metricsTime = finite(telemetry.sample_time) ?? t;
         } else if (packet.type === 'state_update') {
-            // Older servers supply an honest subset. Legacy avg_wait is not used:
-            // the single-junction value is an episode score, not mean vehicle wait.
+            // Older servers supply an honest subset: queues and completed trips only.
             const all = Object.values(this.junctions);
             const queues = all.flatMap(j => ARMS.map(arm => count(j.queues?.[arm])));
             this.metrics = {active_vehicles: null, incoming_vehicles: null,

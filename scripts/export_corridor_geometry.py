@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Export read-only SUMO geometry for the metre-scale Godot scenes.
+"""Export read-only SUMO geometry of corridor.net.xml for the metre-scale Godot corridor.
 
-Use --single for intersection.net.xml; default is corridor.net.xml. --check detects stale assets.
+--check detects a stale visualizer/assets/network/corridor.json.
 No simulation inputs, lane IDs, or model manifests are modified.
 """
 import argparse
@@ -15,9 +15,9 @@ SOURCE = ROOT / 'simulation/corridor.net.xml'
 TARGET = ROOT / 'visualizer/assets/network/corridor.json'
 
 
-def export(corridor=True):
-    source = SOURCE if corridor else ROOT / 'simulation/intersection.net.xml'
-    routes = ROOT / ('simulation/corridor_routes.rou.xml' if corridor else 'simulation/routes.rou.xml')
+def export():
+    source = SOURCE
+    routes = ROOT / 'simulation/corridor_routes.rou.xml'
     root = ET.parse(source).getroot()
     origin = root.find("junction[@id='J0']")
     ox, oy = float(origin.get('x')), float(origin.get('y'))
@@ -43,10 +43,9 @@ def export(corridor=True):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--single', action='store_true', help='Export the single-junction network')
     args=parser.parse_args()
-    target = TARGET if not args.single else TARGET.with_name('single.json')
-    data=export(not args.single)
+    target = TARGET
+    data=export()
     if args.check:
         assert json.loads(target.read_text()) == data, f'Stale {target.name}: rerun this command without --check'
         print(f'{target.stem} geometry matches SUMO, including every lane and crossing.')

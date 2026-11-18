@@ -701,7 +701,7 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                     # Pedestrians (all junctions)
                     "pedestrians": _collect_pedestrian_data(),
 
-                    # Legacy fields for J0 (backwards compat with single-junction UI)
+                    # J0 mirrored at the top level for flat readers (the analytics page's live tab)
                     "queues": junction_states["J0"]["queues"],
                     "wait_times": junction_states["J0"]["wait_times"],
                     "ai_decision": junction_states["J0"]["ai_decision"],

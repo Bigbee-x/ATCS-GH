@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures the drone HUD in flight, with the last recorded traffic packet.
-## -- corridor|single /abs/out_dir name=px,py,pz@yaw_deg,pitch_deg[@help|jump|pause] ...
+## -- /abs/out_dir name=px,py,pz@yaw_deg,pitch_deg[@help|jump|pause] ...
 ## yaw 180 faces north, 0 south, 90 east (the scene's X is mirrored). Flags:
 ## help toggles the controls card, jump presses J, pause frees the cursor.
 func _initialize() -> void:
@@ -8,13 +8,11 @@ func _initialize() -> void:
 
 func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() < 3 or DisplayServer.get_name() == "headless":
-		push_error("Use a rendering display: corridor|single /abs/out_dir name=px,py,pz@yaw,pitch ...")
+	if args.size() < 2 or DisplayServer.get_name() == "headless":
+		push_error("Use a rendering display: /abs/out_dir name=px,py,pz@yaw,pitch ...")
 		quit(1)
 		return
-	var corridor: bool = args[0] == "corridor"
-	args = args.slice(1)
-	var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	root.add_child(scene)
 	current_scene = scene
@@ -24,7 +22,7 @@ func _capture() -> void:
 	scene.set_process(false)
 	scene.get_node("TimeOfDayManager").set_time(13.0)
 	await process_frame
-	var replay_path := "/private/tmp/crossing-replay-%s.json" % ("corridor" if corridor else "single")
+	var replay_path := "/private/tmp/crossing-replay-corridor.json"
 	if FileAccess.file_exists(replay_path):
 		var replay: Array = JSON.parse_string(FileAccess.get_file_as_string(replay_path))
 		scene.get_node("VehicleManager").update_vehicles(replay[-1])

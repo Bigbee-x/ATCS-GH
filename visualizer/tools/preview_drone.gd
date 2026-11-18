@@ -1,15 +1,14 @@
 extends SceneTree
-## Offline flight through the real scene. -- single|corridor /absolute/output.png [frames-dir]
+## Offline flight through the corridor scene. -- /absolute/output.png [frames-dir]
 func _initialize() -> void:
 	call_deferred("_capture")
 
 func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() < 2 or DisplayServer.get_name() == "headless":
+	if args.size() < 1 or DisplayServer.get_name() == "headless":
 		quit(1)
 		return
-	var corridor: bool = args[0] == "corridor"
-	var scene: Node3D = load("res://scenes/CorridorMain.tscn" if corridor else "res://scenes/Main.tscn").instantiate()
+	var scene: Node3D = load("res://scenes/CorridorMain.tscn").instantiate()
 	scene.get_node("WebSocketClient").auto_connect = false
 	root.add_child(scene)
 	current_scene = scene
@@ -35,10 +34,10 @@ func _capture() -> void:
 	drone.brake()
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(args[1])
-	if args.size() > 2:
+	root.get_texture().get_image().save_png(args[0])
+	if args.size() > 1:
 		root.size = Vector2i(960, 600)
-		DirAccess.make_dir_recursive_absolute(args[2])
+		DirAccess.make_dir_recursive_absolute(args[1])
 		for i in range(360):
 			if i == 120:
 				drone.toggle_view()
@@ -49,8 +48,8 @@ func _capture() -> void:
 			await physics_frame
 			if i % 4 == 0:
 				await RenderingServer.frame_post_draw
-				root.get_texture().get_image().save_png(args[2].path_join("frame_%03d.png" % (i / 4)))
-	print("DRONE CAPTURE ", args[1], " ", drone.telemetry())
+				root.get_texture().get_image().save_png(args[1].path_join("frame_%03d.png" % (i / 4)))
+	print("DRONE CAPTURE ", args[0], " ", drone.telemetry())
 	drone.deactivate()
 	scene.queue_free()
 	await process_frame

@@ -10,24 +10,20 @@ extends RefCounted
 const PANEL := Vector2(12.0, 4.0)
 const SPLAY := 0.32
 
-static func billboards(corridor: bool) -> Array[Dictionary]:
-	if corridor:
-		return [
-			# South gateway, west side, in open bush before the town.
-			{"kind": "vee", "position": Vector3(19, 0, -255), "yaw": 0.0, "ads": [0, 5], "bottom": 8.5},
-			# J0–J1, east side, between the side streets at z 90 and z 210.
-			{"kind": "unipole", "position": Vector3(-19, 0, 130), "yaw": 0.0, "ads": [3, 1]},
-			# Digital screen on J1's south-west corner, turned to the junction.
-			{"kind": "led", "position": Vector3(24, 0, 277), "yaw": -PI * 0.25, "ads": [0, 5, 1, -1, 3, 4, 2]},
-			# Ring Road (J1 west arm), north side, read by cross-street traffic.
-			{"kind": "unipole", "position": Vector3(140, 0, 319), "yaw": PI * 0.5, "ads": [4, 2]},
-			# J1–J2, west side.
-			{"kind": "unipole", "position": Vector3(19, 0, 545), "yaw": 0.0, "ads": [2, 0]},
-			# North gateway, east side, short of the trotro station at z 927.
-			{"kind": "vee", "position": Vector3(-19, 0, 870), "yaw": PI, "ads": [1, 3], "bottom": 8.5}]
+static func billboards() -> Array[Dictionary]:
 	return [
-		{"kind": "unipole", "position": Vector3(16, 0, 110), "yaw": 0.0, "ads": [0, 1], "bottom": 10.0},
-		{"kind": "unipole", "position": Vector3(-16, 0, -110), "yaw": 0.0, "ads": [5, 2], "bottom": 10.0}]
+		# South gateway, west side, in open bush before the town.
+		{"kind": "vee", "position": Vector3(19, 0, -255), "yaw": 0.0, "ads": [0, 5], "bottom": 8.5},
+		# J0–J1, east side, between the side streets at z 90 and z 210.
+		{"kind": "unipole", "position": Vector3(-19, 0, 130), "yaw": 0.0, "ads": [3, 1]},
+		# Digital screen on J1's south-west corner, turned to the junction.
+		{"kind": "led", "position": Vector3(24, 0, 277), "yaw": -PI * 0.25, "ads": [0, 5, 1, -1, 3, 4, 2]},
+		# Ring Road (J1 west arm), north side, read by cross-street traffic.
+		{"kind": "unipole", "position": Vector3(140, 0, 319), "yaw": PI * 0.5, "ads": [4, 2]},
+		# J1–J2, west side.
+		{"kind": "unipole", "position": Vector3(19, 0, 545), "yaw": 0.0, "ads": [2, 0]},
+		# North gateway, east side, short of the trotro station at z 927.
+		{"kind": "vee", "position": Vector3(-19, 0, 870), "yaw": PI, "ads": [1, 3], "bottom": 8.5}]
 
 ## Ground the structure needs, as a world rectangle: its faces, catwalks and
 ## column, with a margin. Nothing else may be built on it.
@@ -56,8 +52,8 @@ static func plot(spec: Dictionary) -> Rect2:
 
 ## True where a tree or other tall planting would hide a billboard face from
 ## the traffic that reads it: the band in front of each face, out to 45 m.
-static func blocks_view(at: Vector3, corridor: bool) -> bool:
-	for spec in billboards(corridor):
+static func blocks_view(at: Vector3) -> bool:
+	for spec in billboards():
 		var local: Vector3 = Basis(Vector3.UP, float(spec.get("yaw", 0.0))).inverse() * (at - spec["position"])
 		match str(spec.get("kind", "unipole")):
 			"led":
@@ -71,10 +67,10 @@ static func blocks_view(at: Vector3, corridor: bool) -> bool:
 					return true
 	return false
 
-static func frontage_conflict(center: Vector3, corridor: bool) -> bool:
+static func frontage_conflict(center: Vector3) -> bool:
 	# Conservative footprint includes the largest shop's canopy and roof overhang.
 	var footprint := Rect2(center.x - 3.6, center.z - 3.6, 7.2, 7.2)
-	for spec in billboards(corridor):
+	for spec in billboards():
 		if footprint.intersects(plot(spec)):
 			return true
 	return false

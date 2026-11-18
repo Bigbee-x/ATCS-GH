@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 # ═════════════════════════════════════════════════════════════════════════════
 
 func update_audio(data: Dictionary) -> void:
-	## Called every state_update from Main.gd.
+	## Called every state_update from CorridorMain.gd.
 
 	# --- Scale ambient volume with total queued vehicles ---
 	var total_q: int = 0
@@ -94,7 +94,7 @@ func update_audio(data: Dictionary) -> void:
 	for approach in queues:
 		total_q += int(queues[approach])
 	# The 110 Hz hum this used to drive is retired: it read as mains buzz, not
-	# traffic. TrafficAudio's engines and city bed carry the street now.
+	# traffic. TrafficAudio carries the street sound now.
 	_ambient_volume = 0.0
 
 	# --- Siren on/off ---
