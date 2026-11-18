@@ -36,8 +36,9 @@ func _capture() -> void:
 			camera.position = target + Vector3(0.7, 0.4, 1.15)
 		"billboard":
 			var board: Node3D = _scene.get_node("BillboardBuilder").get_child(0)
-			target = board.to_global(Vector3(0, 2.6, 0))
-			camera.position = board.to_global(Vector3(2.7, 3.8, 10.5))
+			var face: Node3D = board.find_child("Face", true, false)
+			target = face.global_position
+			camera.position = face.to_global(Vector3(3.0, -4.0, 26.0))
 		"people":
 			target = ped.position + Vector3(0, 0.45, 0)
 			camera.position = ped.position + Vector3(1.4, 1.05, 2.2)

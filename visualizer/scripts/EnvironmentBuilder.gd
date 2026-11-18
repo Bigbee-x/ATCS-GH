@@ -17,6 +17,7 @@ const SignLayout = preload("res://scripts/StreetSignLayout.gd")
 const Streetscape = preload("res://scripts/AccraStreetscape.gd")
 const SurfaceMaterials = preload("res://scripts/StreetscapeMaterials.gd")
 const StreetLife = preload("res://scripts/AccraStreetLife.gd")
+const FuelStation = preload("res://scripts/FuelStation.gd")
 var _streetscape: Node3D
 # Traders, hawkers, okadas and signboards on the aprons in front of the shops.
 var _street_life: RefCounted
@@ -126,6 +127,8 @@ var _exclusion_zones: Array = []
 # Reserved full plots, including shop aprons, keep frontage and districts separate.
 var _occupied_plots: Array[Rect2] = []
 var frontage_uses: Array[Dictionary] = []
+# Ground taken by each metre-scale filling station (FuelStation.gd), for checks.
+var fuel_station_plots: Array[Rect2] = []
 
 # ── RNG ─────────────────────────────────────────────────────────────────────
 var _rng: RandomNumberGenerator
@@ -792,7 +795,6 @@ func _corridor_hospital(cx: float, cz: float) -> void:
 	_place_clinic(Vector3(cx + 4, 0, cz + 2))                        # main hospital (H-block)
 	_place_midrise_office(Vector3(cx - 6, 0, cz + 2), 5, 8.0, 8.0)   # ward tower, set back
 	_place_parking_lot(Vector3(cx + 14, 0, cz + 4), 9.0, 10.0, 12)   # patient car park
-	_place_petrol_station(Vector3(cx + 21, 0, cz - 8.2), Vector3.FORWARD, 1.0, 0.4, 0.7, true)  # roadside filling station
 
 	for t in [Vector3(cx - 8, 0, cz - 7), Vector3(cx - 9, 0, cz + 9),
 			Vector3(cx + 6, 0, cz + 9), Vector3(cx - 2, 0, cz - 8),
@@ -1627,6 +1629,36 @@ func _scatter_trees(xs: float, zs: float, count: int) -> void:
 				break
 
 
+func _place_fuel_station(front: Vector3, facing: Vector3, length: float, depth: float, driveways: Array,
+		keep_clear: Array, branch: String, full: bool) -> void:
+	## A metre-scale Sankofa station (FuelStation.gd). `front` is the back of the
+	## footway at the middle of the frontage. The whole plot is reserved, so the
+	## shop rows, trees, drains and infill all keep off it; canopy and mart
+	## lights come on at night with the other forecourt lights.
+	var station := FuelStation.new(_streetscape, _street_life,
+		{"glow": _mat_canopy_glow, "fascia": _mat_fuel_fascia, "stripe": _mat_fuel_stripe})
+	var result: Dictionary = station.build(front, facing, length, depth, driveways, keep_clear, branch, full)
+	var plot: Rect2 = result.plot
+	_add_exclusion_zone(plot.position.x, plot.position.y, plot.end.x, plot.end.y)
+	_occupied_plots.append(plot)
+	fuel_station_plots.append(plot)
+	for spot: Vector3 in result.lights:
+		var light := OmniLight3D.new()
+		light.name = "ForecourtLight"
+		light.position = spot
+		light.omni_range = 19.0
+		light.omni_attenuation = 0.8
+		light.light_energy = 2.4
+		light.light_color = Color(1.0, 0.97, 0.9)
+		light.shadow_enabled = false
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 260.0
+		light.distance_fade_length = 60.0
+		light.visible = false
+		add_child(light)
+		_petrol_lights.append(light)
+
+
 func _place_petrol_station(center: Vector3, facing: Vector3 = Vector3.BACK, shop_side: float = 1.0,
 		apron: float = 0.0, footway: float = 0.0, two_way: bool = true) -> void:
 	## A branded filling station from the streetscape kit (see
@@ -2098,11 +2130,17 @@ func _build_metric_corridor() -> void:
 	_corridor_hospital(-65, 445)
 	_corridor_industrial(-70, 720)
 	_corridor_market(-55, -95)
-	# Roadside landmarks claim their ground before the shop rows are laid: two
+	# Roadside landmarks claim their ground before the shop rows are laid: three
 	# Sankofa filling stations, the footbridge between the school and the clinic,
-	# and three telecom masts.
-	_place_petrol_station(Vector3(15.3, 0, 236), Vector3.LEFT, 1.0, 3.2, 1.5, true)
-	_place_petrol_station(Vector3(-15.3, 0, 672), Vector3.RIGHT, -1.0, 3.2, 1.5, true)
+	# and three telecom masts. Each station's driveways fall between the street
+	# lamps and utility poles already standing at the back of its footway;
+	# `keep_clear` lists those (local X) so the pylon and flags avoid them.
+	_place_fuel_station(Vector3(7.9, 0, 169.6), Vector3.LEFT, 46.0, 32.0, [[-21.5, -13.5], [13.5, 21.5]], [0.0],
+		"ASYLUM DOWN", true)
+	_place_fuel_station(Vector3(-7.9, 0, 672.0), Vector3.RIGHT, 46.0, 32.0, [[-21.5, -13.5], [13.5, 21.5]], [8.8, 10.0],
+		"NIMA", true)
+	_place_fuel_station(Vector3(60.0, 0, 307.9), Vector3.FORWARD, 46.0, 28.0, [[-21.5, -13.5], [13.5, 21.5]], [-6.4],
+		"RING ROAD", false)
 	_corridor_footbridge(462.0)
 	for mast in [Vector3(128, 0, 346), Vector3(-100, 0, 622), Vector3(96, 0, -52)]:
 		_add_exclusion_zone(mast.x - 6.4, mast.z - 6.4, mast.x + 6.4, mast.z + 6.4)
@@ -2110,12 +2148,17 @@ func _build_metric_corridor() -> void:
 	for j in range(3):
 		for side in [-1.0, 1.0]:
 			# J0's eastern apartment stays clear of the airport access street.
-			_place_apartment(Vector3(side*52, 0, j*300.0+(40 if j == 0 and side > 0 else 65)), 8+j*2, 16, 12)
+			var flats := Vector3(side*52, 0, j*300.0+(40 if j == 0 and side > 0 else 65))
+			if _plot_available(_building_plot(flats, Vector3.BACK, 16, 12)):
+				_place_apartment(flats, 8+j*2, 16, 12)
 			for end in [-1.0,1.0]:
 				# Modest corner blocks define the junction without filling its
 				# sightlines or turning it into a cluster of identical towers.
-				_streetscape.building(Vector3(side*25,0,j*300.0+end*25),
-					Vector3(0,0,-end),14,12,3+posmod(j+int(side),2),true)
+				# A billboard site (J1's screen) takes the place of its block.
+				var corner := Vector3(side*25,0,j*300.0+end*25)
+				if not _plot_available(_building_plot(corner, Vector3(0,0,-end), 14, 12)):
+					continue
+				_streetscape.building(corner, Vector3(0,0,-end),14,12,3+posmod(j+int(side),2),true)
 	_reserve_district_buildings()
 	for j in range(3):
 		_placement_origin = Vector3(0, 0, j*300.0)
@@ -2141,6 +2184,7 @@ func _build_metric_corridor() -> void:
 			var near_junction: bool = false
 			for j in range(3):
 				if absf(z - j * 300.0) < 36.0: near_junction = true
-			if not near_junction and not _in_exclusion_zone(side * 11.8, z):
-				_streetscape.tree(Vector3(side * 11.8, 0, z), false, 8, 12, 1.45)
+			var at := Vector3(side * 11.8, 0, z)
+			if not near_junction and not _in_exclusion_zone(at.x, at.z) and not SignLayout.blocks_view(at, true):
+				_streetscape.tree(at, false, 8, 12, 1.45)
 			along += 34.0

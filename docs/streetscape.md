@@ -127,10 +127,10 @@ certification.
   These are visual representations; SUMO supplies the traffic data. **K** shows
   the camera sightlines, hidden by default.
 - Billboards occupy reserved plots outside the road and walking strips: two
-  in the single-junction scene and three in the corridor. Printed graphic
-  panels, structural supports and dusk lighting replace the oversized text
-  boards. Direction signs replace floating junction labels; fitted fascia
-  signs attach to shopfronts. Advertising and shop names are illustrative.
+  in the single-junction scene and six in the corridor (see "Filling stations
+  and billboards" below). Direction signs replace floating junction labels;
+  fitted fascia signs attach to shopfronts. Advertising and shop names are
+  illustrative.
 - The default camera is perspective. **P** toggles the orthographic plan view.
   **R** resets, **H** flies the drone, and **V** enters street-level walking
   in the single-junction scene. Existing mouse and keyboard zoom still work.
@@ -138,8 +138,9 @@ certification.
   hover and a swept collision body. **1/2/3** select Inspect/Cruise/Fast;
   **Shift** boosts and **X** brakes. **F** switches chase/gimbal cameras;
   wheel or pinch adjusts lens zoom. A spring arm keeps the chase camera clear
-  of obstacles. Compass, minimap, speed and height instruments replace the old
-  hint line. **Tab** releases the mouse and restores the dashboard while the
+  of obstacles. A heading-up navigation map and compact readouts form the
+  flight HUD (see "Drone HUD and controls" below). **Tab** releases the mouse
+  and restores the dashboard while the
   drone hovers; losing window focus also stops movement. **R** resets to a safe
   home point. Position and view persist across toggles within the same scene.
   Rain tracks the active camera and its altitude in all navigation modes.
@@ -171,7 +172,8 @@ screen-space lighting effects depend on renderer support.
 | `visualizer/scripts/SignalHardware.gd` | Shared mast assemblies, LED lenses and three-aspect repeaters |
 | `visualizer/scripts/SensorBuilder.gd` | Mounted CCTV, radar, cabinets and optional camera sightlines |
 | `visualizer/scripts/StreetSignLayout.gd` | Billboard positions and reserved plots shared with the environment builder |
-| `visualizer/scripts/BillboardBuilder.gd` | Printed advertising panels, lighting and direction signs |
+| `visualizer/scripts/BillboardBuilder.gd` | Unipole, V and digital billboards, painted artwork, floodlights and direction signs |
+| `visualizer/scripts/FuelStation.gd` | Metre-scale Sankofa filling stations for the corridor |
 | `visualizer/scripts/PropGeometry.gd` | Cached primitives, rounded housings, anatomical lofts and fitted lettering |
 | `visualizer/scripts/VehicleActor.gd` | Cached car/minibus bodywork, rotating wheels, lights and sliding doors |
 | `visualizer/scripts/VehicleManager.gd` | Type-specific pools, snapshots and curbside stop presentation |
@@ -303,6 +305,7 @@ godot --path visualizer --script res://tools/preview_drone.gd -- single /tmp/dro
 godot --path visualizer --script res://tools/preview_drone.gd -- corridor /tmp/drone.png /tmp/drone-frames
 godot --path visualizer --script res://tools/preview_drone_model.gd -- /tmp/drone-model.png
 godot --path visualizer --script res://tools/preview_drone_model.gd -- /tmp/drone-rear.png rear
+godot --path visualizer --script res://tools/preview_drone_hud.gd -- corridor /tmp/hud "j1=-30,70,240@200,-40" "hop=0,30,0@0,0@jump"
 ```
 
 
@@ -684,4 +687,130 @@ still draws its full roads.
 
 **Weather.** Harmattan is removed. The modes are 0 Clear, 1 Overcast, 2 Rain
 in `WeatherManager`, the HUD, the tools and the validators.
+
+
+
+## Drone HUD and controls — 17 November 2026
+
+The owner found the drone's compass and map useless. The compass was a heading
+tape showing degrees. The map was a north-up plan of 4 km of road lines with
+the drone and home on top of each other, so it hardly changed as you flew. A
+wide panel also covered the road in front of the drone, and its key list and an
+orange "FLIGHT READY" sat on screen the whole time. `DroneHUD.gd` is rebuilt:
+
+- **Navigation map** (bottom left), heading-up: whatever is ahead of the drone
+  is drawn above it. It shows the drawn roads (clipped to `CorridorGeometry.VIEW`
+  like the 3D scene), building footprints from the kit's `land_uses`, the
+  corridor's local streets and laterite lanes, the airport, and live traffic
+  from `VehicleManager`: white dots move, orange dots are queued (speed below
+  0.5 m/s). It also shows the camera's horizontal field of view as a cone,
+  junction rings, the home point and a range ring. Its radius grows with
+  height, from 120 m near the ground to 420 m at the ceiling. N E S W turn on a
+  ring outside the disc, so they never cover the map. The nearest junction or
+  home point beyond the edge in each direction gets a pointer with its
+  distance; farther ones in the same direction wait their turn. The disc is
+  clipped with a `CLIP_CHILDREN_ONLY` mask.
+- **Readouts** beside it: where the drone is ("62 m south-west of J1 · Asylum
+  Down"), which way it faces, height (with a climb or descent arrow), distance
+  from home, speed, and preset / camera / zoom factor.
+- **Alerts** only when something matters: hovering (below the dashboard's top
+  bar, which no longer overlaps it), the ceiling, the edge of the flying area,
+  or an obstacle, each held for about a second.
+- **Controls card**: shown for 12 s on the first flight, with a legend for the
+  map's marks, then folded into a small "? Controls · H Leave" hint. **?** (or
+  F1) opens and closes it.
+
+Controls added or changed (`DroneController.gd`):
+
+- **Q / E** turn the drone, as they rotate the overview camera; arrow keys still
+  work.
+- **J** hops to a three-quarter view of a junction: the nearest one, or the next
+  one along the corridor when already at one.
+- **?** / F1 toggle the controls card.
+- Corridor flight stays within `CorridorGeometry.VIEW` grown by 260 m, over the
+  drawn town and its approaches; the single junction keeps its 3.6 km square.
+  Hitting the ceiling or the edge is reported as an alert instead of an
+  obstacle.
+- The rotor buzz is quiet at hover (about −38 dB), rises a little with speed
+  and is silent while the cursor is free.
+- Telemetry gains `vertical_speed`, `home_distance`, `half_fov`, `limit` and
+  `boost`; existing keys are unchanged.
+
+`validate_drone.gd` now also checks the map's roads, buildings and junctions,
+heading-up placement (ahead is up, north is left when facing east), the place
+readout, the J hop and its order, the ? toggle, and the ceiling and edge
+limits. `tools/preview_drone_hud.gd` captures the HUD at named positions in
+either scene; `yaw` 180 faces north and 90 east.
+
+## Filling stations and billboards — 17 November 2026
+
+The owner found both missing. After the metric migration the corridor's
+stations were still the compressed-scale model, a 12 m forecourt with a 3.6 m
+canopy, hidden among buildings sized in metres. The billboards were
+4.8 × 2.25 m panels 3–5 m up, behind three-storey shop rows. Both are rebuilt
+at real scale.
+
+**Filling stations** (`FuelStation.gd`, placed by `_place_fuel_station` in
+`EnvironmentBuilder._build_metric_corridor`). Three Sankofa stations, the
+project's own fuel brand:
+
+| Branch | Where | Type |
+| --- | --- | --- |
+| Asylum Down | +X side of the main road, z 147–193, between J0 and J1 | Full: car wash and quick lube |
+| Nima | −X side of the main road, z 649–695, north of J2 | Full: car wash and quick lube |
+| Ring Road | North kerb of J1's west arm, x 37–83 | Compact: vulcanizer shed |
+
+Each has a 46 m frontage and 28–32 m depth, with:
+
+- a 30 m canopy over four pump islands and eight double-sided dispensers;
+- a mart with an ATM and a gas-cylinder cage;
+- a fenced LPG bullet tank with its own refill island;
+- vent stacks, tank fill points and an air point;
+- block boundary walls with palms;
+- an 8 m double-sided price pylon, flags, customers' cars and a trotro, and
+  attendants in teal;
+- the brand on the canopy roof for the view from above.
+
+Driveways fall between the street lamps and utility poles that already stand
+at the back of the footway, so nothing stands in a driveway. The way in is the
+driveway that near-side traffic reaches first (traffic drives on the right).
+The canopy soffit, fascia, mart and pylon light up at night through the
+scene's existing glow materials and three forecourt lights per station. Prices
+(GH₵ 14.95 super, 15.60 diesel, 13.20 LPG per kg) are illustrative. The single
+junction keeps its earlier small station.
+
+**Billboards** (`BillboardBuilder.gd`, sites in `StreetSignLayout.gd`):
+
+| Site | Kind | Faces |
+| --- | --- | --- |
+| South gateway, z −255, west side | V, 8.5 m up | Valiborn Tech · Road safety |
+| J0–J1, z 130, east side | Unipole, 13 m up | Accra Connect · Sankofa Fuel |
+| J1 south-west corner | 10 × 5.6 m digital screen | Cycles all adverts and a live traffic slide |
+| Ring Road, x 140 | Unipole, 13 m up | Adom Bank · Akwaaba Markets |
+| J1–J2, z 545, west side | Unipole, 13 m up | Akwaaba Markets · Valiborn Tech |
+| North gateway, z 870, east side | V, 8.5 m up | Sankofa Fuel · Accra Connect |
+
+Faces are 12 × 4 m on a tapered column with a caged ladder, catwalks with
+guard rails and two floodlights each. In town they sit 13 m up to clear
+three- and four-storey roofs. V boards splay their faces to the two
+directions of traffic.
+
+The digital screen changes slide every 7 s. Its live slide counts the
+vehicles queued within 140 m of each junction, from the vehicles on screen.
+All artwork is painted procedurally at start-up, so there are no image files.
+The brands (Valiborn Tech, Sankofa Fuel, Akwaaba Markets, Accra Connect,
+Adom Bank) are the project's own or invented, plus a road-safety message. The
+earlier SVG artwork in `assets/signs/` is no longer loaded.
+
+`StreetSignLayout.blocks_view()` keeps street trees out of the band in front
+of each face. Every structure has a collider for the drone.
+
+The print material's glow must use `EMISSION_OP_MULTIPLY`. With the default
+add, white plus the artwork washes each face out to white at night.
+
+Checks: `validate_city_expansion.gd` keeps the three stations, their pylons
+and lights, and keeps them off the roads, footways, local streets and
+billboard sites. `validate_street_details.gd` keeps the six boards, all three
+kinds, screen cycling, face height and night lighting. The `billboard` mode of
+`preview_street_details.gd` frames the first board's face.
 

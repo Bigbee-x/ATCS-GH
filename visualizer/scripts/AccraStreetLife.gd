@@ -34,13 +34,14 @@ func _cloth() -> Color:
 	return kit.CLOTH[rng.randi_range(0, kit.CLOTH.size() - 1)]
 
 ## Standing or seated figure in bright cloth. `load` 1 carries a head pan.
-func person(at: Vector3, yaw: float, seated: bool = false, load: int = 0, stool: bool = true) -> void:
+## A `wear` colour with alpha dresses the figure in overalls of that colour.
+func person(at: Vector3, yaw: float, seated: bool = false, load: int = 0, stool: bool = true, wear: Color = Color(0, 0, 0, 0)) -> void:
 	_count("people")
 	var f := Transform3D(Basis(Vector3.UP, yaw), at)
 	var skin := M.solid(SKINS[rng.randi_range(0, SKINS.size() - 1)], 0.0, 0.7)
-	var woman: bool = rng.randf() < 0.6
-	var top := M.solid(_cloth(), 0.0, 0.85)
-	var lower := M.solid(_cloth() if woman else [Color("23282d"), Color("3b3a36"), Color("2c3b52"), Color("5a5142")][rng.randi_range(0, 3)], 0.0, 0.9)
+	var woman: bool = rng.randf() < 0.6 and wear.a <= 0.0
+	var top := M.solid(_cloth() if wear.a <= 0.0 else wear, 0.0, 0.85)
+	var lower := M.solid(_cloth() if woman else ([Color("23282d"), Color("3b3a36"), Color("2c3b52"), Color("5a5142")][rng.randi_range(0, 3)] if wear.a <= 0.0 else wear.darkened(0.15)), 0.0, 0.9)
 	var hip: float = 0.5 if seated else 0.88
 	kit._detail = true
 	if seated:

@@ -43,12 +43,42 @@ func run() -> void:
 			var widths := preload("res://scripts/CorridorGeometry.gd").widths(j)
 			check(not footway.intersects(Rect2(-1500,j*300-widths.y/2,1500,widths.y)),"Local footway crosses live west approach")
 			check(not footway.intersects(Rect2(0,j*300-widths.z/2,1500,widths.z)),"Local footway crosses live east approach")
+	# Three full-size Sankofa stations: none may vanish again, sit on a road or
+	# footway, block a local street or overlap a billboard site.
+	var stations: Array = env.fuel_station_plots
+	check(stations.size() == 3,"Corridor must keep its three filling stations")
+	var fuel_uses: int = 0
+	for use: Dictionary in env._streetscape.land_uses:
+		if use.kind == "fuel": fuel_uses += 1
+	check(fuel_uses == 6,"Each filling station needs its mart and its service building")
+	check(scene.get_tree().get_nodes_in_group("fuel_pylon").size() == 6,"Each filling station needs a double-sided price pylon")
+	check(env._petrol_lights.size() == 9,"Each filling station needs canopy and mart lights")
+	var signs = preload("res://scripts/StreetSignLayout.gd")
+	for i in range(stations.size()):
+		# A plot's front edge is the back of the footway; allow for rounding there.
+		var plot: Rect2 = stations[i].grow(-0.05)
+		check(not plot.intersects(Rect2(-7.9,-1500,15.8,3600)),"Filling station occupies the main road or its footway")
+		for j in range(3):
+			var widths := preload("res://scripts/CorridorGeometry.gd").widths(j)
+			# The scene's X is mirrored: x < 0 is the east arm, x > 0 the west arm.
+			check(not plot.intersects(Rect2(-1500,j*300-widths.y/2-1.5,1500,widths.y+3)),"Filling station occupies an east cross street or its footway")
+			check(not plot.intersects(Rect2(0,j*300-widths.z/2-1.5,1500,widths.z+3)),"Filling station occupies a west cross street or its footway")
+		for street in town.streets():
+			check(not plot.intersects(town.street_plot(street)),"Filling station blocks a local street")
+		for spec in signs.billboards(true):
+			check(not plot.intersects(signs.plot(spec)),"Filling station overlaps a billboard site")
+		for k in range(i+1,stations.size()):
+			check(not plot.intersects(stations[k]),"Filling stations overlap")
 	scene.get_node("TimeOfDayManager").set_time(21)
 	airport._process(1)
 	check(airport._lit,"Airport lighting must turn on at night")
+	for light in env._petrol_lights:
+		check(light.visible,"Forecourt lights must come on at night")
 	scene.get_node("TimeOfDayManager").set_time(13)
 	airport._process(1)
 	check(not airport._lit,"Airport lighting must respond to daylight")
+	for light in env._petrol_lights:
+		check(not light.visible,"Forecourt lights must be off by day")
 	print("Compact town validation: ",failures," failures")
 	scene.queue_free()
 	await process_frame

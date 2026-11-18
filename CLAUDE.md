@@ -111,11 +111,11 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   `PedestrianSignals.gd`: WALK while SUMO's crossing is green, a flashing hand while walkers are
   still on a crossing after WALK ends (crossing_safety.py holds traffic for them), steady hand
   otherwise. `validate_street_details.gd` checks all of this.
-  Filling stations come from `AccraStreetscape.filling_station` (placed by
-  `EnvironmentBuilder._place_petrol_station` with a facing, shop side and driveways) and
-  carry the project's own "Sankofa" fuel brand, not a real retailer. The single junction's
-  station is reached by an access lane off Achimota Forest Rd; stations sit so street lamps
-  land on kerb strips, not driveways.
+  Filling stations carry the project's own "Sankofa" fuel brand, not a real retailer. The
+  corridor's three are metre-scale `FuelStation.gd` stations (see "Filling stations and
+  billboards" below); the single junction keeps the small `AccraStreetscape.filling_station`
+  (placed by `EnvironmentBuilder._place_petrol_station`), reached by an access lane off
+  Achimota Forest Rd. Stations sit so street lamps land on kerb strips, not driveways.
   The football grounds come from `AccraStreetscape.football_ground` (stand on the side away
   from the junction; masts register night lights in `_stadium_lights`), and both scenes'
   utility poles from `PowerLines.gd`. `EnvironmentBuilder._infill_lots` runs just before the
@@ -421,4 +421,48 @@ Details in the last section of `docs/streetscape.md`.
   and versioned bundles pin `network_sha256` of `simulation/corridor.net.xml`.
 - **Weather** is Clear / Overcast / Rain (indices 0 / 1 / 2). Harmattan was
   removed at the user's request; do not bring it back.
+
+
+
+## Drone HUD and controls (17 November 2026)
+The user found the old compass tape and 4 km north-up map useless. `DroneHUD.gd`
+now has one heading-up navigation map (real roads clipped to
+`CorridorGeometry.VIEW`, building footprints, live traffic with queued vehicles
+in orange, view cone, junction rings, off-map pointers, compass letters on a
+ring outside the disc), compact readouts (place relative to the nearest
+junction, facing, height, distance home, speed), alerts only when needed, and a
+controls card that folds into a "? Controls" hint. New keys in flight: **Q/E**
+turn, **J** next junction, **?**/F1 controls card. 1/2/3 stay speed presets in
+flight (a documented decision). Corridor flight is held to `VIEW` grown by
+260 m. The rotor buzz is quiet at hover and silent while paused. Details:
+last section of `docs/streetscape.md`; checks in `validate_drone.gd`; captures
+with `tools/preview_drone_hud.gd`.
+
+## Filling stations and billboards (17 November 2026)
+The user reported both gone: the old corridor stations were 12 m models at the
+compressed scale (dwarfed after the metric migration) and the old 4.8 × 2.25 m
+boards stood 3–5 m up, hidden behind three-storey frontage. Replaced:
+- **`FuelStation.gd`**: three Sankofa stations placed in
+  `EnvironmentBuilder._build_metric_corridor` via `_place_fuel_station`: Asylum
+  Down (+X side, z 147–193), Nima (−X side, z 649–695) and Ring Road (north of
+  J1's west arm). Each has a 46 m frontage, a 30 m canopy with four pump islands and
+  eight dispensers, a mart with an ATM, a car wash and quick-lube bay (Ring
+  Road: a vulcanizer shed), a fenced LPG yard, an 8 m price pylon at the
+  entry, flags, cars and attendants, and the brand painted on the canopy roof.
+  Driveways fall between the lamp columns and poles already at the back of
+  the footway; `keep_clear` lists those so the pylon and flags avoid them. The
+  entry is the driveway the near-side (right-hand) traffic reaches first.
+  Prices are illustrative. Plots are in `fuel_station_plots`.
+- **`BillboardBuilder.gd` + `StreetSignLayout.gd`**: six corridor sites. In-town
+  unipoles have 12 × 4 m faces 13 m up so they clear the roofs; V boards sit at
+  both gateways (8.5 m up); a 10 × 5.6 m digital screen on J1's south-west
+  corner cycles adverts and a live slide counting queued vehicles per
+  junction. Artwork is painted procedurally (no image files); brands are
+  invented, plus Valiborn's own ("Build Beyond."). `blocks_view()` keeps street
+  trees out of each face's sightline. Print emission must stay
+  `EMISSION_OP_MULTIPLY`: the default add washes faces to white at night.
+- Checks: `validate_city_expansion.gd` (three stations, pylons, lights, no
+  overlap with roads, footways, streets or billboard sites) and
+  `validate_street_details.gd` (six boards, all three kinds, screen cycling,
+  face height, night lighting).
 

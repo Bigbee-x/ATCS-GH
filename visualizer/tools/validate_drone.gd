@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path visualizer --script res://tools/validate_drone.gd
 
 const Drone = preload("res://scripts/DroneController.gd")
+const Net = preload("res://scripts/CorridorGeometry.gd")
 var failures: int = 0
 
 func _initialize() -> void:
@@ -205,6 +206,7 @@ func _check_scene(corridor: bool) -> void:
 	_check(bool(drone.telemetry().corridor) == corridor, "Drone navigation map uses the wrong scene layout")
 	_check(not dashboard.visible, "Captured flight leaves the simulation dashboard over the drone controls")
 	await _check_scene_input(scene, drone, dashboard, dashboard_visible)
+	await _check_navigation(drone, corridor)
 	# Weather follows the actual active flight camera, including higher altitudes.
 	var weather: Node = scene.get_node("WeatherManager")
 	weather.set_process(false)
@@ -301,3 +303,59 @@ func _check_scene_input(scene: Node3D, drone: Node3D, dashboard: CanvasLayer, da
 	drone.call("_input", _key(KEY_R))
 	_check(drone.global_position.distance_to(drone.telemetry().home) < 0.01, "R does not return the drone home")
 	_check(root.get_camera_3d() == drone.flight_camera(), "Drone shortcuts relinquish the active flight camera")
+
+func _check_navigation(drone: Node3D, corridor: bool) -> void:
+	# The flight map carries the scene's real roads, buildings and junctions.
+	var hud: CanvasLayer = drone.get("_hud")
+	hud.update_flight(drone.telemetry())
+	var map: Control = hud.get("_map")
+	_check(map.road_count() > 0, "Flight map has no roads")
+	_check(map.building_count() > 20, "Flight map has no buildings")
+	_check(hud.get("_junctions").size() == (3 if corridor else 1), "Flight map lists the wrong junctions")
+	# Heading-up: whatever lies ahead is drawn straight up, whatever lies to the
+	# left is drawn on the left. 60 m south of J0, facing north, then east.
+	var junction: Vector3 = Net.center(0, corridor)
+	drone.global_position = junction + Vector3(0, 30, -60)
+	drone.set("_yaw", PI)
+	hud.update_flight(drone.telemetry())
+	var centre: Vector2 = map.size * 0.5
+	var ahead: Vector2 = map.view_transform() * Vector2(junction.x, junction.z)
+	_check(absf(ahead.x - centre.x) < 1.0 and ahead.y < centre.y - 10.0, "A junction ahead is not drawn above the drone on the map")
+	drone.set("_yaw", PI * 0.5)
+	hud.update_flight(drone.telemetry())
+	var left: Vector2 = map.view_transform() * Vector2(junction.x, junction.z)
+	_check(left.x < centre.x - 10.0 and absf(left.y - centre.y) < 1.0, "Facing east, a junction to the north is not drawn on the left")
+	# The readout names where the drone is.
+	_check(hud.place_text(junction + Vector3(0, 30, 0))[0] == "Over J0", "Readout does not report flying over a junction")
+	_check(str(hud.place_text(junction + Vector3(0, 30, 120))[0]).contains("north of J0"), "Readout does not give the direction from the junction")
+	# J hops to a junction and faces it; again moves on along the corridor.
+	var index: int = drone.next_junction()
+	var target: Vector3 = Net.center(index, corridor)
+	var offset := Vector2(target.x - drone.global_position.x, target.z - drone.global_position.z)
+	_check(offset.length() < 90.0, "J does not bring the drone to a junction")
+	var forward: Vector3 = -Basis(Vector3.UP, float(drone.get("_yaw"))).z
+	_check(Vector2(forward.x, forward.z).dot(offset.normalized()) > 0.95, "J does not face the junction")
+	if corridor:
+		_check(drone.next_junction() == (index + 1) % 3, "J does not move on to the next junction")
+	drone.call("_input", _key(KEY_J))
+	_check(root.get_camera_3d() == drone.flight_camera(), "J gives camera ownership away")
+	# ? folds and unfolds the controls card.
+	var open: bool = hud.get("_help_open")
+	drone.call("_input", _key(KEY_SLASH))
+	_check(bool(hud.get("_help_open")) != open, "? does not toggle the controls card")
+	drone.call("_input", _key(KEY_SLASH))
+	_check(bool(hud.get("_help_open")) == open, "? does not toggle the controls card back")
+	# Limits are reported, and the corridor keeps the drone over its drawn town.
+	drone.global_position = Vector3(0, Drone.MAX_HEIGHT + 30.0, 300)
+	drone.call("_step_flight", 1.0 / 60.0, Vector3.ZERO)
+	_check(drone.telemetry().limit == "ceiling" and drone.global_position.y <= Drone.MAX_HEIGHT, "Ceiling is not held or reported")
+	var area: Rect2 = drone.flight_area()
+	drone.global_position = Vector3(area.end.x + 500.0, 30, 300)
+	drone.call("_step_flight", 1.0 / 60.0, Vector3.ZERO)
+	_check(drone.telemetry().limit == "edge" and area.grow(0.01).has_point(Vector2(drone.global_position.x, drone.global_position.z)),
+		"Edge of the flying area is not held or reported")
+	if corridor:
+		_check(Net.VIEW.grow(Drone.CORRIDOR_MARGIN + 1.0).encloses(area), "Corridor drone may leave the drawn town")
+	drone.return_home()
+	_check(drone.telemetry().limit == "", "Returning home keeps a stale flight limit")
+

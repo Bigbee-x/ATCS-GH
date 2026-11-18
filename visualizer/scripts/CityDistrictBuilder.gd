@@ -309,7 +309,7 @@ func _outskirts() -> void:
 		for attempt in range(rng.randi_range(6,13)):
 			var at := heart+Vector3(rng.randf_range(-48,48),0,rng.randf_range(-48,48))
 			var plot := Rect2(at.x-8,at.z-8,16,16)
-			if _town_distance(at) < 8.0 or _reserved(plot.grow(6)): continue
+			if _town_distance(at) < 8.0 or _reserved(plot.grow(6)) or not env._plot_available(plot.grow(4)): continue
 			var clash: bool = false
 			for other in taken:
 				if other.intersects(plot): clash = true
@@ -322,7 +322,7 @@ func _outskirts() -> void:
 		var at := Vector3(rng.randf_range(-560,560),0,rng.randf_range(-520,1200))
 		var away: float = _town_distance(at)
 		var spot := Rect2(at.x-3,at.z-3,6,6)
-		if away < 4.0 or _reserved(spot.grow(4)): continue
+		if away < 4.0 or _reserved(spot.grow(4)) or not env._plot_available(spot): continue
 		if rng.randf() > 0.25+0.75*exp(-away/210.0): continue
 		var clash: bool = false
 		for other in taken:
@@ -362,6 +362,7 @@ func _road_ends() -> void:
 			if rng.randf() < thin*thin*0.85: continue
 			var at := end+out*along+across*lateral
 			if _town_distance(at) < 12.0 or Airport.SITE.grow(6).has_point(Vector2(at.x,at.z)): continue
+			if not env._plot_available(Rect2(at.x-2,at.z-2,4,4)): continue
 			# Trees beside the road cast shadows; the depth of the wood does not.
 			kit._building_backdrop = absf(lateral) > 26.0 or along > 12.0
 			kit.tree(at,rng.randf() < 0.08,6,8,rng.randf_range(1.9,2.7))
@@ -463,6 +464,7 @@ func _landscape() -> void:
 		var at := Vector3(rng.randf_range(-210,210),0,rng.randf_range(-173,852))
 		var plot := Rect2(at.x-3.4,at.z-3.4,6.8,6.8)
 		if _reserved(plot,false,true) or not env._plot_available(plot): continue
+		if preload("res://scripts/StreetSignLayout.gd").blocks_view(at,true): continue
 		env._occupied_plots.append(plot)
 		var frame: Transform3D = kit._frame(at)
 		kit.tree(at,attempt%9 == 0,8,12,rng.randf_range(1.25,1.85))

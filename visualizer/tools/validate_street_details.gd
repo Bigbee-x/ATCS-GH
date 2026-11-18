@@ -164,6 +164,25 @@ func _check_signs(scene: Node3D, corridor: bool) -> void:
 		if child.name.begins_with("DirectionSign"):
 			count += 1
 	check(count == (6 if corridor else 2), "Direction signs failed to build")
+	var boards: Array = []
+	for child in signs.get_children():
+		if String(child.name).begins_with("Billboard_"):
+			boards.append(child)
+	check(boards.size() == Layout.billboards(corridor).size(), "Billboards failed to build")
+	if corridor:
+		var kinds := {}
+		for board in boards:
+			kinds[board.get_meta("kind")] = true
+		check(kinds.has("unipole") and kinds.has("vee") and kinds.has("led"), "Corridor needs unipole, V and digital billboards")
+		var shown := {}
+		for i in range(10):
+			shown[signs.advance_screen()] = true
+		check(shown.has(-1) and shown.size() >= 4, "Digital screen does not cycle its adverts and the live traffic slide")
+		# Faces sit high enough to be read over the roofs of the frontage.
+		for board in boards:
+			if board.get_meta("kind") == "unipole":
+				var face: Node3D = board.find_child("Face", true, false)
+				check(face != null and face.global_position.y > 13.0, "In-town billboard face is too low to clear the roofs")
 	var kit: Node3D = scene.get_node("EnvironmentBuilder/DetailedStreetscape")
 	for spec in Layout.billboards(corridor):
 		var plot: Rect2 = Layout.plot(spec)
@@ -179,6 +198,9 @@ func _check_signs(scene: Node3D, corridor: bool) -> void:
 	scene.get_node("TimeOfDayManager").set_time(20.0)
 	for material in signs.get("_print_materials"):
 		check(material.emission_energy_multiplier > 0.0, "Billboard night lighting missing")
+		check(material.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY, "Billboard print glow would wash the artwork out")
+	for light in signs.get("_floodlights"):
+		check(light.light_energy > 0.0, "Billboard floodlights stay off at night")
 	scene.get_node("TimeOfDayManager").set_time(12.0)
 	for material in signs.get("_print_materials"):
 		check(is_zero_approx(material.emission_energy_multiplier), "Billboard glows in daylight")
