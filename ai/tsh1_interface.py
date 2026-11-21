@@ -1,11 +1,10 @@
-"""TSH-1 <-> TrafIQ interface (single junction, Achimota/Neoplan J0).
+"""Shared TSH-1 arm-frame primitives used by the corridor receiver.
 
 One TSH-1 sensor head watches one arm. Every simulated (or real) second it
 publishes an arm frame in the sim's own vocabulary: SUMO lane and walking-area
-IDs, metres, m/s, seconds. The agent host merges the four arm frames with the
-controller's phase and rebuilds the exact 41-value state that
-``TrafficEnv._build_state`` makes. Schema and field map:
-docs/tsh1-sensor-interface.md.
+IDs, metres, m/s, seconds. ai/tsh1_corridor.py groups the frames by junction
+and checks each group with validate_frames() before it rebuilds the corridor
+observation. Schema and field map: docs/tsh1-sensor-interface.md.
 
 Field semantics copy the TraCI calls they replace (checked on SUMO 1.27.1):
   halting          lane.getLastStepHaltingNumber  vehicles slower than 0.1 m/s
@@ -20,87 +19,15 @@ Field semantics copy the TraCI calls they replace (checked on SUMO 1.27.1):
   persons          edge.getLastStepPersonIDs      people inside the corner area
 Phase one-hot and time-in-phase come from the signal controller, not the head.
 
-Used by scripts/eval_tsh1_sensor_range.py and scripts/validate_tsh1_interface.py.
+LaneSpeedBlend is not wired into the corridor receiver yet. The single-junction
+sensor-range study that exercised it is kept at the single-junction-archive tag.
 """
 from __future__ import annotations
 
 import math
-import numpy as np
 
-try:
-    from . import tsh1_schema as te
-except ImportError:
-    import tsh1_schema as te
-
-SCHEMA = "atcs-gh/tsh1-arm/1"
 HALT_SPEED = 0.1          # m/s, SUMO's halting threshold
 DETECTOR_RANGE = 160.0    # m, the corridor supervisor's per-vehicle window
-
-# Arm order follows INCOMING_EDGES (N, S, E, W). Corner i is owned by one head
-# so no person is counted twice: N->w0 (NW), E->w1 (NE), S->w2 (SE), W->w3 (SW).
-ARMS = {
-    "N": {"edge": "ACH_N2J", "lanes": ["ACH_N2J_1", "ACH_N2J_2"], "corner": ":J0_w0"},
-    "S": {"edge": "ACH_S2J", "lanes": ["ACH_S2J_1", "ACH_S2J_2"], "corner": ":J0_w2"},
-    "E": {"edge": "AGG_E2J", "lanes": ["AGG_E2J_1", "AGG_E2J_2"], "corner": ":J0_w1"},
-    "W": {"edge": "GUG_W2J", "lanes": ["GUG_W2J_1", "GUG_W2J_2"], "corner": ":J0_w3"},
-}
-
-
-def emulate_arm_frames(api, range_m: float | None, detail: bool = False) -> list[dict]:
-    """What four TSH-1 heads would publish right now, emulated from SUMO.
-
-    range_m=None reports the whole lane (an ideal sensor); a number limits the
-    head to vehicles whose front is within that distance of the stop line.
-    """
-    now = api.simulation.getTime()
-    frames = []
-    for arm, cfg in ARMS.items():
-        lanes = []
-        tracks = []
-        for lane in cfg["lanes"]:
-            length = api.lane.getLength(lane)
-            limit = api.lane.getMaxSpeed(lane)
-            seen = []
-            for vid in api.lane.getLastStepVehicleIDs(lane):
-                dist = length - api.vehicle.getLanePosition(vid)
-                if range_m is not None and dist > range_m:
-                    continue
-                seen.append((vid, dist, api.vehicle.getSpeed(vid), api.vehicle.getWaitingTime(vid)))
-            halted = [s for s in seen if s[2] < HALT_SPEED]
-            far_halt = max((s[1] for s in halted), default=0.0)
-            lanes.append({
-                "lane": lane,
-                "lane_length_m": length,
-                "speed_limit_ms": limit,
-                "vehicles": len(seen),
-                "halting": len(halted),
-                "window_speed_ms": (sum(s[2] for s in seen) / len(seen)) if seen else limit,
-                "wait_sum_s": sum(s[3] for s in seen),
-                "queue_at_range_edge": bool(range_m is not None and far_halt >= range_m - 14.0),
-                "tracks": [{"track": vid, "distance_m": dist, "speed_ms": speed}
-                           for vid, dist, speed, _wait in seen],
-            })
-            if detail:
-                for vid, dist, speed, wait in seen:
-                    if dist > DETECTOR_RANGE:
-                        continue
-                    nxt = api.vehicle.getNextTLS(vid)
-                    tracks.append({"track": vid, "lane": lane, "distance_m": round(dist, 1),
-                                   "speed_ms": round(speed, 2), "wait_s": wait,
-                                   "link_index": nxt[0][1] if nxt else None,
-                                   "class": api.vehicle.getTypeID(vid)})
-        persons = list(api.edge.getLastStepPersonIDs(cfg["corner"]))
-        frame = {
-            "schema": SCHEMA, "junction": te.TL_ID, "arm": arm, "edge": cfg["edge"],
-            "sample_time": now, "range_m": range_m, "lanes": lanes,
-            "corner": {"area": cfg["corner"], "persons": len(persons)},
-        }
-        if detail:
-            frame["vehicles"] = tracks
-            frame["corner"]["waiting"] = [{"next_crossing": api.person.getNextEdge(p),
-                                           "wait_s": api.person.getWaitingTime(p)} for p in persons]
-        frames.append(frame)
-    return frames
 
 
 class LaneSpeedBlend:
@@ -113,15 +40,11 @@ class LaneSpeedBlend:
     that first appear near the far edge of the window.
     """
 
-    def __init__(self, range_m: float, window_s: float = 120.0, *, arms=None, junction='J0', schema=SCHEMA):
+    def __init__(self, range_m: float, window_s: float = 120.0, *, arms, junction, schema):
         self.range_m, self.window_s = range_m, window_s
-        self.validation = {'arms': arms or ARMS, 'junction': junction, 'schema': schema}
+        self.validation = {'arms': arms, 'junction': junction, 'schema': schema}
         self.seen: dict[tuple[str,str],float] = {}
         self.entries: dict[str, list[tuple[float, float]]] = {}   # lane -> [(t, speed at entry)]
-
-    def blend(self, api, frames: list[dict]) -> list[dict]:
-        """Compatibility wrapper; the simulator handle is deliberately unused."""
-        return self.update(frames)
 
     def update(self, frames: list[dict]) -> list[dict]:
         """Estimate from transmitted observations only; no simulator queries.
@@ -192,43 +115,6 @@ class LaneSpeedBlend:
         return frames
 
 
-def state_from_frames(frames: list[dict], phase: int, phase_timer: float,
-                      speed_field: str = "lane_speed_ms", *, now: float | None = None,
-                      allow_truncated: bool = False) -> np.ndarray:
-    """Rebuild TrafficEnv's 41-value state from four arm frames + controller phase.
-
-    A limited-range frame must explicitly provide the whole-lane estimate.
-    Research ablations may request window_speed_ms explicitly. Never silently
-    substitute a different measurement domain for the deployed policy.
-    """
-    if speed_field not in ('lane_speed_ms','window_speed_ms'):
-        raise FrameValidationError('Unknown speed measurement domain')
-    validate_frames(frames, now=now, require_whole_lane_speed=speed_field=='lane_speed_ms',
-                    allow_truncated=allow_truncated)
-    if type(phase) is not int or not 0 <= phase < te.NUM_PHASES:
-        raise FrameValidationError('Invalid signal-controller phase')
-    _nonnegative(phase_timer, 'phase_timer')
-    by_lane = {l["lane"]: l for f in frames for l in f["lanes"]}
-    by_edge = {f["edge"]: f for f in frames}
-    by_area = {f["corner"]["area"]: f["corner"]["persons"] for f in frames}
-
-    lq = np.array([float(by_lane[l]["halting"]) for l in te.INCOMING_LANES], dtype=np.float32)
-    ls = np.array([max(0.0, float(by_lane[l].get(speed_field, by_lane[l]["window_speed_ms"])))
-                   for l in te.INCOMING_LANES], dtype=np.float32)
-    lw = np.array([float(by_lane[l]["wait_sum_s"]) for l in te.INCOMING_LANES], dtype=np.float32)
-    aq = np.array([float(sum(l["halting"] for l in by_edge[e]["lanes"])) for e in te.INCOMING_EDGES],
-                  dtype=np.float32)
-    ph = np.zeros(te.NUM_PHASES, dtype=np.float32)
-    ph[phase] = 1.0
-    t_norm = np.float32(min(phase_timer / te.MAX_PHASE_T, 1.0))
-    peds = np.array([float(by_area[a]) for a in te.WALKING_AREAS], dtype=np.float32)
-    state = np.concatenate([
-        lq / te.MAX_QUEUE_LANE, ls / te.MAX_SPEED, lw / te.MAX_WAIT, aq / te.MAX_QUEUE,
-        ph, [t_norm], peds / te.MAX_PED_QUEUE,
-    ])
-    return state.astype(np.float32)
-
-
 class FrameValidationError(ValueError):
     """Decline the AI observation; the signal controller owns fallback timing."""
 
@@ -239,10 +125,13 @@ def _nonnegative(value, name):
     return value
 
 
-def validate_frames(frames, *, now=None, max_age=2.5, max_skew=.25,
-                    require_whole_lane_speed=True, allow_truncated=False,
-                    arms=None, junction='J0', schema=SCHEMA):
-    arms = arms or ARMS
+def validate_frames(frames, *, arms, junction, schema, now=None, max_age=2.5, max_skew=.25,
+                    require_whole_lane_speed=True, allow_truncated=False):
+    """Check one junction's four arm frames against its surveyed arm map.
+
+    arms maps N/E/S/W to {'edge', 'lanes', 'corner'}; ai/tsh1_corridor.py
+    passes CorridorMap().arms[junction] and its own schema ID.
+    """
     if not isinstance(frames,list) or len(frames)!=4:
         raise FrameValidationError('Exactly four approach frames are required')
     seen_arms=set(); times=[]
@@ -285,21 +174,3 @@ def validate_frames(frames, *, now=None, max_age=2.5, max_skew=.25,
         _nonnegative(now,'controller observation time')
         if now-min(times)>max_age or max(times)>now+.25:
             raise FrameValidationError('Stale or future sensor observation')
-
-
-class TSH1Receiver:
-    """Strict single-junction input gate; produces observations, never signals.
-
-    Real use requires a shared clock, stable head identities, calibrated lane
-    mapping, and a controller-owned fallback when FrameValidationError occurs.
-    """
-    def __init__(self):
-        self.last_sample_time = None
-
-    def state(self, frames, phase, phase_timer, *, now):
-        state=state_from_frames(frames,phase,phase_timer,now=now)
-        sample=min(frame['sample_time'] for frame in frames)
-        if self.last_sample_time is not None and sample<=self.last_sample_time:
-            raise FrameValidationError('Duplicate or out-of-order sensor observation')
-        self.last_sample_time=sample
-        return state

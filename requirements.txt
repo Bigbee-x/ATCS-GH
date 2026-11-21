@@ -4,7 +4,7 @@
 # Tested with Python 3.11 on macOS (Apple Silicon; torch picks the MPS backend).
 #
 # eclipse-sumo bundles the SUMO binaries AND the traci/sumolib tools —
-# ai/traffic_env.py / ai/corridor_env.py bootstrap SUMO_HOME from the installed
+# ai/corridor_env.py bootstraps SUMO_HOME from the installed
 # package automatically, so no separate SUMO install or env var is needed.
 
 torch>=2.3          # Double-DQN networks (MPS on Apple Silicon automatically)

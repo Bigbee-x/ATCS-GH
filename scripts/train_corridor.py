@@ -47,7 +47,7 @@ SCENARIOS: list[tuple[str, Path]] = [
     ("corridor_offpeak", SIM_DIR / "corridor_routes_offpeak.rou.xml"),  # light, balanced
 ]
 
-# ── Selection / warm-start knobs (mirror scripts/train_agent.py) ─────────────
+# ── Selection / warm-start knobs ─────────────────────────────────────────────
 CHECKPOINT_FREQ       = 10
 EXPERT_FRAC           = 0.70   # fraction of exploration that follows the expert
 MIN_SELECT_BASELINE_S = 60.0   # floor on the normalising baseline (selection only)
@@ -107,7 +107,7 @@ def train(n_episodes: int = 200, resume: bool = False) -> None:
         csv_writer.writeheader()
 
     # ── Best-model selection (maximin over JUNCTIONS, baseline-floored, ε-gated) ─
-    # The corridor analog of train_agent's maximin-over-scenarios: J0 is far
+    # Maximin over junctions, as the retired single junction did over scenarios: J0 is far
     # harder than J1/J2, so "best" = the model set whose WORST junction's rolling
     # wait-relative-to-baseline is lowest (mean tie-break). Gated to ε ≤ 0.10 and
     # a full rolling window so the save reflects near-greedy behaviour, not the

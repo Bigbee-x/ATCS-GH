@@ -3,7 +3,8 @@ extends Node
 ## SUMO has the crossing green; a flashing hand while walkers who started on WALK
 ## are still on the crossing (scripts/crossing_safety.py holds the conflicting
 ## traffic for them); a steady hand otherwise. Packets without crossing states
-## fall back to the crossing columns of PHASE_SIGNALS in ai/traffic_env.py.
+## fall back to the crossing columns of each junction's phase_signals in
+## ai/corridor_env.py.
 const Signals = preload("res://scripts/SignalHardware.gd")
 const ARMS: Array[String] = ["north", "east", "south", "west"]   # SUMO crossings c0..c3
 var junction: String = "J0"

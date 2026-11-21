@@ -20,25 +20,13 @@ Restart the simulator and dashboard together after updating to the new branding.
 ## Historical results (greedy policy, full 2-hour scenarios, 5 seeds)
 
 These retained results predate the current deployment audit. They are not a claim
-that today's supervised corridor passes every case. The single-junction
-visualizer has been removed; its training and evaluation code, results and
-checkpoints remain so these numbers can still be reproduced.
+that today's supervised corridor passes every case.
 
 The deployable models are evaluated frozen (ε = 0) against protected-left
 fixed-timer baselines. **Mean ± std across 5 seeds — the AI beats the timer on
 every scenario at every seed, including each scenario's worst seed.**
 Reproduce with `python scripts/multi_seed_eval.py` (raw rows in
 `data/multi_seed_eval.csv`).
-
-### Single junction — Achimota/Neoplan (`ai/best_model.pth`)
-
-| Scenario | AI wait (mean ± std) | Worst seed | Fixed timer | Improvement |
-|---|---:|---:|---:|---:|
-| continuous_day | 18.1 ± 0.9 s | 19.5 s | 47.6 s | **−62%** |
-| morning_rush | 27.8 ± 2.3 s | 30.7 s | 186.7 s | **−85%** |
-| evening_rush | 256.1 ± 16.7 s | 277.6 s | 427.4 s | **−40%** |
-| weekend_market | 13.8 ± 0.5 s | 14.3 s | 885.8 s | **−98%** |
-| off_peak | 8.4 ± 0.5 s | 9.1 s | 14.2 s | **−41%** |
 
 ### 3-junction corridor (`ai/checkpoints/corridor/best_J{0,1,2}.pth`)
 
@@ -48,10 +36,15 @@ Reproduce with `python scripts/multi_seed_eval.py` (raw rows in
 | corridor_evening | 10.5 ± 0.5 s | 11.1 s | 134.8 s | **−92%** |
 | corridor_offpeak | 3.4 ± 0.1 s | 3.4 s | 25.6 s | **−87%** |
 
-Baselines are the recorded protected-left fixed-timer references
-(`data/scenario_baselines.csv`, `data/corridor_baselines.csv`). All results are
-**purely learned behaviour** — an earlier hard-coded ambulance-preemption
-feature was removed so the numbers reflect only what the agents learned.
+Baselines are the recorded protected-left fixed-timer references in
+`data/corridor_baselines.csv`. All results are **purely learned behaviour** — an
+earlier hard-coded ambulance-preemption feature was removed so the numbers
+reflect only what the agents learned.
+
+The project started on a single junction (Achimota/Neoplan), where the same
+method beat the fixed timer by 40–98% across five scenarios. It has been
+removed so all work goes into the corridor; its code, models and raw results
+are kept at the `single-junction-archive` git tag.
 
 **Transferability (measured, not assumed):** checkpoints are junction-specific.
 A swap test (`scripts/transfer_swap_test.py`, raw rows in
@@ -68,10 +61,9 @@ a model for a new junction in hours on a laptop (full corridor training:
 
 ## What it is
 
-- **SUMO microsimulation** of real Accra geometry: the Achimota/Neoplan
-  Junction (GPS 5.6216 N, 0.2193 W) and a 3-junction corridor along Achimota
-  Forest Road (J0 Achimota → J1 Asylum Down → J2 Nima/Tesano), with cars,
-  trotros, and signal-respecting pedestrians.
+- **SUMO microsimulation** of the three-junction N6 corridor in Accra
+  (J0 Achimota → J1 Asylum Down → J2 Nima/Tesano), with cars, trotros, and
+  signal-respecting pedestrians.
 - **Double-DQN control** (PyTorch): one agent per junction reads live per-lane
   queues/speeds/waits and picks the next signal phase every 5 s from a
   protected-left action set — `HOLD / NS_THROUGH / NS_LEFT / EW_THROUGH /
@@ -98,11 +90,11 @@ a model for a new junction in hours on a laptop (full corridor training:
 | Component | Technology | Role |
 |---|---|---|
 | Traffic simulation | SUMO + TraCI | Vehicles, pedestrians, signals (1 s steps) |
-| AI agents | PyTorch Double-DQN | 41-dim state (single) / 46-dim per junction (corridor), 5 actions |
+| AI agents | PyTorch Double-DQN | 46-dim state per junction, 5 actions, plus a safety supervisor |
 | Training | Python | Expert warm-start, ε-greedy, scenario rotation, maximin model selection |
 | Bridge | Python asyncio websockets | Streams sim state to the 3D client every sim-second |
 | Visualiser | Godot 4.6 (GDScript, procedural architecture) | 3D world, HUD, launcher, drone, audio |
-| Dashboard | Flask + native SVG (live), Chart.js (archive) | Measured live telemetry at `http://127.0.0.1:5050`; historical reports at `/analytics` |
+| Dashboard | Flask + native SVG | Measured live telemetry at `http://127.0.0.1:5050` |
 
 ---
 
@@ -145,34 +137,23 @@ python scripts/eval_corridor.py --compare         # official corridor eval
 python scripts/validate_corridor_candidates.py --help  # current supervised evaluation tooling
 ```
 
-Single-junction training uses Apple-Silicon MPS automatically. Corridor training
-uses deterministic CPU runs, crossing clearance, boarding and the live supervisor;
+Corridor training uses deterministic CPU runs, crossing clearance, boarding and
+the live supervisor;
 it writes isolated, resumable model bundles and never installs a candidate.
 See [the corridor deployment audit](docs/corridor-deployment-validation.md) for
 matched evaluation, model/input contracts and the optional fast libsumo backend.
-Baselines: `scripts/_per_scenario_baselines.py`
-(protected-left timer preset, writes `data/scenario_baselines.csv`) and
-`run_corridor_baseline.py --route … --label …` (writes
-`data/corridor_baselines.csv`).
+Baselines: `run_corridor_baseline.py --route … --label …` (protected-left
+fixed timer, writes `data/corridor_baselines.csv`).
 
 ---
 
-## The junctions
-
-**Achimota/Neoplan (single junction):** 4 approaches × 2 lanes — Achimota
-Forest Rd (N/S), Aggrey St (E), Guggisberg St (W). The junction is asymmetric:
-northbound saturates before southbound, so morning (N-heavy, 1 901 veh/h) and
-evening (S-heavy, 2 350 veh/h) stress it differently. Five demand scenarios:
-`continuous_day` (a realistic 24-h profile with the N→S directional flip —
-the training centerpiece), `morning_rush`, `evening_rush`, `weekend_market`
-(E-heavy), `off_peak`. Heavy scenarios are calibrated to solvable demand so
-the AI is graded against a fair target.
+## The corridor
 
 **N6 corridor:** J0/J1/J2 spaced 300 m apart. Each junction has its own
 independent agent — a 46-dim state adds neighbour queue/phase/link occupancy,
-and any green-wave that emerges is *learned* coordination (visible live in the
-corridor overview's green-wave strip). Three calibrated scenarios rotate in
-training: `corridor_morning` (S→N heavy), `corridor_evening` (the N→S flip),
+and any green-wave that emerges is *learned* coordination. Demand is
+calibrated to solvable levels so the AI is graded against a fair target. Three
+scenarios rotate in training: `corridor_morning` (S→N heavy), `corridor_evening` (the N→S flip),
 `corridor_offpeak` (light, balanced) — built by
 `scripts/build_corridor_scenarios.py`.
 
@@ -182,12 +163,12 @@ training: `corridor_morning` (S→N heavy), `corridor_evening` (the N→S flip),
    (±40) so saturated traffic can't produce a runaway "gridlock trap" signal.
 2. **Expert warm-start** — during exploration, 70% of random actions follow a
    sustained-green heuristic so heavy scenarios keep flowing while ε decays.
-3. **Scenario rotation** — one scenario per episode, round-robin; the single
-   junction rotates 5, the corridor 3.
+3. **Scenario rotation** — one scenario per episode, round-robin across the
+   three corridor scenarios.
 4. **Maximin best-model selection** — the saved checkpoint is the one whose
-   *worst* scenario (single) / *worst junction* (corridor), measured as rolling
-   wait relative to its own baseline, is best — gated to near-greedy ε ≤ 0.10
-   so selection reflects deployment behaviour.
+   *worst junction*, measured as rolling wait relative to its own baseline, is
+   best — gated to near-greedy ε ≤ 0.10 so selection reflects deployment
+   behaviour.
 
 ---
 
@@ -230,34 +211,31 @@ See [`visualizer/README.md`](visualizer/README.md) for controls and protocol.
 
 ```
 TrafIQ/
-├── ai/                     # envs + agent + deployable models
-│   ├── traffic_env.py         # single-junction research env (41-dim, 5 actions)
+├── ai/                     # env + agent + controller + deployable models
 │   ├── corridor_env.py        # corridor (46-dim/junction, 5 actions)
+│   ├── corridor_controller.py # safety supervisor
 │   ├── dqn_agent.py           # Double-DQN
-│   ├── best_model.pth         # single-junction research model
+│   ├── tsh1_corridor.py       # TSH-1 sensor contract for the corridor
 │   └── checkpoints/corridor/best_J{0,1,2}.pth   # deployable corridor models
-├── simulation/             # SUMO networks + demand
-│   ├── intersection.*         # single-junction research net/config
-│   ├── corridor.*             # corridor net/config
-│   ├── corridor_routes*.rou.xml   # corridor scenarios (morning/evening/offpeak)
-│   └── scenarios/             # single-junction scenarios (5)
+├── simulation/             # SUMO network + demand
+│   ├── corridor.*             # corridor net/config + node/edge sources
+│   └── corridor_routes*.rou.xml   # corridor scenarios (morning/evening/offpeak)
 ├── scripts/                # training / baselines / eval / servers / builders
 ├── visualizer/             # Godot 4 project (open + F5)
-├── dashboard/              # Flask analytics (127.0.0.1:5050)
+├── dashboard/              # Flask live dashboard (127.0.0.1:5050)
 ├── data/                   # baselines + eval CSVs (incl. multi_seed_eval.csv)
 └── requirements.txt
 ```
 
-Historical design docs: [`plan.md`](plan.md) (corridor plan — delivered),
-[`docs/phase1_notes.md`](docs/phase1_notes.md). `CLAUDE.md` is the working
-engineering brief and always reflects the current state.
+`CLAUDE.md` is the working engineering brief and always reflects the current
+state. The retired single junction lives at the `single-junction-archive` git tag.
 
 ---
 
 ## Requirements & notes
 
 - **Python 3.11+**, deps via `requirements.txt` (`eclipse-sumo` bundles SUMO +
-  TraCI — the envs bootstrap `SUMO_HOME` automatically).
+  TraCI — the corridor env bootstraps `SUMO_HOME` automatically).
 - **PyTorch** uses MPS on Apple Silicon automatically (CUDA/CPU elsewhere).
 - **Godot 4.6+ Standard** (not .NET) for the visualiser.
 - macOS/Linux. The launcher auto-detects the Python interpreter; it opens the

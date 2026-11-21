@@ -72,8 +72,8 @@ Important facts to preserve:
 
 - **The N6 three-junction corridor is the sole active simulation product.**
   J0 is Achimota, J1 is Asylum Down, and J2 is Nima/Tesano. Four scenery districts
-  do not mean four traffic-control agents. The single-junction experience is
-  retired from the launcher and remains historical reference only.
+  do not mean four traffic-control agents. The single-junction experience was
+  removed from the product and the repository; its results are historical.
 - Current control uses trained policies plus a supervisor. Rich neighbour
   communication, new cooperative training and optional Ollama analysis are
   engineering workstreams; check their implementation status before advertising

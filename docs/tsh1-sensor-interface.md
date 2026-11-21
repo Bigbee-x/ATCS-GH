@@ -7,14 +7,24 @@ and units, so the agent host can rebuild the exact inputs the trained agents
 read. This file is the repo copy of the interface board from the TSH-1 design
 canvas, which is a private artifact in the project owner's Claude account.
 
+> **18 November 2026:** the single-junction adapter (`emulate_arm_frames`,
+> `state_from_frames`, `TSH1Receiver`), its 41-input map,
+> `scripts/validate_tsh1_interface.py` and `scripts/eval_tsh1_sensor_range.py`
+> were removed with the single junction; the `single-junction-archive` git tag
+> keeps them. The arm-frame, 41-input and results sections below record that
+> study, which the corridor contract builds on. `ai/tsh1_interface.py` now
+> holds the shared frame checks the corridor receiver uses (`validate_frames`,
+> `FrameValidationError`) and `LaneSpeedBlend`, kept for a corridor range study.
+
 ## Where things are
 
 | Path | What it is |
 |---|---|
-| `ai/tsh1_interface.py` | The adapter: `emulate_arm_frames` (what four heads would send, emulated from SUMO), `LaneSpeedBlend` (the whole-lane speed estimate), `state_from_frames` (frames + controller phase → the 41 inputs) |
-| `scripts/validate_tsh1_interface.py` | Round-trip check, 30 simulated minutes of the morning rush. Expect `decisions 360 \| exact round trip 360 \| mean lane-speed error 1.71 m/s` |
-| `scripts/eval_tsh1_sensor_range.py` | The sensor-range experiment behind the results below |
-| `logs/tsh1-sensor-range/` | Where that experiment writes its JSON (gitignored) |
+| `ai/tsh1_corridor.py` | The corridor receiver, ideal emulator and read-only supervisor bridge (schema `atcs-gh/tsh1-corridor-arm/1`) |
+| `ai/tsh1_interface.py` | Shared arm-frame checks (`validate_frames`, `FrameValidationError`) and `LaneSpeedBlend`, the whole-lane speed estimate for a range-limited head |
+| `ai/tsh1_schema.py` | The corridor observation's normalisation scales, importable without SUMO |
+| `scripts/validate_tsh1_corridor.py` | 1 Hz JSON transport check against both occupancy scales and the deployed supervisor |
+| `scripts/validate_deployment_contracts.py` | Unit tests for the frame checks, the estimator and the scales against `ai/corridor_env.py` |
 | `visualizer/scripts/SensorBuilder.gd` | The head in the Godot scene; **K** paints each sensor's road footprint |
 
 **14 November implementation update:** `ai/tsh1_corridor.py` now implements
@@ -23,7 +33,7 @@ the corridor's 46 inputs, exits, tracker age and a read-only supervisor bridge.
 occupancy scales and the deployed supervisor. See the new contract below and
 [the deployment validation report](corridor-deployment-validation.md).
 
-## The arm frame (`atcs-gh/tsh1-arm/1`)
+## The arm frame (`atcs-gh/tsh1-arm/1`, single-junction study)
 
 A real frame, emulated for the north arm of J0 with a 200 m head, 901 s into the
 morning rush (seed 20260610), three of its ten tracks shown:
@@ -90,7 +100,7 @@ Definitions that must match the sim exactly (checked on SUMO 1.27.1):
 - **cadence**: frames at 1 Hz, as the sim's detectors update. The agent still
   decides every 5 s.
 
-## Inputs, slot by slot
+## Inputs, slot by slot (single-junction study)
 
 | Slots | Input | Sim reads | TSH-1 field | Scale |
 |---|---|---|---|---|
@@ -126,7 +136,7 @@ head can't see. Sending only the speed in view cost up to 2.3× the wait.
 - `lane_speed_ms` = (sum of speeds in view + hidden × `v_in`) ÷ (vehicles in
   view + hidden), or the limit on an empty lane
 
-## Results
+## Results (single-junction study)
 
 `ai/best_model.pth` (the shipped single-junction agent), greedy, full 2-hour
 scenarios. Heads are emulated from SUMO. The score is the env's own average wait
@@ -285,15 +295,13 @@ From the spec sheet (concept, rev A):
 
 ## Reproduce
 
-From the repo root:
+From the repo root, the corridor contract and the shared frame checks:
 
 ```bash
-.venv/bin/python scripts/validate_tsh1_interface.py
-.venv/bin/python scripts/eval_tsh1_sensor_range.py true
-.venv/bin/python scripts/eval_tsh1_sensor_range.py r200_blend --seed 42
+.venv/bin/python scripts/validate_tsh1_corridor.py
+.venv/bin/python scripts/validate_deployment_contracts.py
 ```
 
-Modes: `true`, `r200`, `r160`, `r200_simspeed`, `r200_blend`, `r160_blend`.
-`--scenarios` runs a subset; the default seed is 20260610. `true` also records
-the round trip, how often the queue ran past 200 m and 160 m, and how often the
-agent would have chosen the same action on range-limited frames.
+The single-junction round trip and sensor-range experiment run from the
+`single-junction-archive` tag (`scripts/validate_tsh1_interface.py`,
+`scripts/eval_tsh1_sensor_range.py`).

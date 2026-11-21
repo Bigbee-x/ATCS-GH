@@ -5,11 +5,11 @@ still `/Users/osborn/Developer/ATCS-GH`. Preserve existing versioned sensor
 schema IDs and archived experiment/network files; their identifiers and hashes
 are compatibility contracts, not display branding.
 
-> Read this first. Active scope was updated **2026-11-16**. The July history
-> and benchmark sections below are retained reference; current corridor
-> deployment reports and the active-scope section take precedence. Keep this
-> brief and `README.md` in sync when scope or architecture changes. `plan.md`
-> and `docs/phase1_notes.md` are historical design records.
+> Read this first. Active scope was updated **2026-11-18**: the single junction
+> is gone from the repository (see below). The July history and benchmark
+> sections below are retained reference; current corridor deployment reports
+> and the active-scope section take precedence. Keep this brief and `README.md`
+> in sync when scope or architecture changes.
 
 ## Active scope — 16 November 2026
 
@@ -19,20 +19,35 @@ inspectors; see `docs/corridor-interface.md`. Preserve its measured-data and
 selected-junction command contracts. The old single-junction `UI.gd` is gone.
 
 **N6 corridor only:** J0 Achimota → J1 Asylum Down → J2 Nima. The launcher has
-one corridor launch/resume action. **The single-junction visualizer was removed
-on 18 Nov 2026**: `Main.tscn`/`Main.gd`, `Intersection.gd`, `UI.gd`,
-`MetricsChart.gd`, `PlayerController.gd` (V walking), `assets/network/single.json`,
-`scripts/visualizer_server.py` and `validate_metric_single.gd`, plus every
-single-only branch in scripts, tools, Python validators and the live dashboard.
-Godot preview tools no longer take a scene argument. The single-junction AI
-research stays so the historical results can be reproduced: `ai/traffic_env.py`,
-`train_agent.py`, `run_baseline.py`, `multi_seed_eval.py`, `ai/best_model.pth`,
-`simulation/intersection.*` and `simulation/scenarios/`. Two files keep a dead
-single-junction branch on purpose: `visualizer/assets/transit/stations.json`
-(its `single` key) and `scripts/trotro_service.py` (`corridor=False`). Both are
-hashed into `train_corridor_deployment.py`'s resume contract and
-`validate_corridor_candidates.py`'s audit fingerprints, so editing them would
-block resuming a paused training run and re-run every cached audit case.
+one corridor launch/resume action. **The single junction was removed on
+18 Nov 2026**, at the user's request, so all work goes into the corridor:
+- Visualizer: `Main.tscn`/`Main.gd`, `Intersection.gd`, `UI.gd`, `MetricsChart.gd`,
+  `PlayerController.gd` (V walking), `assets/network/single.json`,
+  `scripts/visualizer_server.py`, `validate_metric_single.gd` and every
+  single-only branch in scripts and tools. Preview tools take no scene argument.
+- AI and data: `ai/traffic_env.py`, `best_model.pth`, `best_model_v1_38dim.pth`,
+  `trained_model.pth`, `train_agent.py`, `run_ai.py`, `run_baseline.py`,
+  `_eval_best.py`, `_per_scenario_baselines.py`, `eval_scenarios.py`,
+  `eval_multi_seed.py`, `metrics_logger.py`, the scenario builders,
+  `simulation/intersection.*`, `nodes/edges/connections`, `routes.rou.xml`,
+  `simulation/scenarios/`, the single-junction CSVs in `data/`, the dashboard's
+  `/analytics` page, `docs/phase1_notes.md`, and the single-junction TSH-1
+  adapter (`emulate_arm_frames`, `state_from_frames`, `TSH1Receiver`,
+  `validate_tsh1_interface.py`, `eval_tsh1_sensor_range.py`).
+- Everything is kept at the local annotated tag **`single-junction-archive`**
+  (commit `b46dacd`). Do not revive the single junction as a development target.
+
+Files hashed into the corridor training-resume contract
+(`train_corridor_deployment.py`) and audit fingerprints
+(`validate_corridor_candidates.py`) were deliberately **not** edited:
+`corridor_env.py`, `corridor_controller.py`, `occupancy.py`, `dqn_agent.py`,
+`corridor_runtime.py`, `crossing_safety.py`, `trotro_service.py`,
+`diagnose_corridor.py`, `train_corridor_deployment.py`, `corridor.net.xml` and
+`visualizer/assets/transit/stations.json`. They keep historical comments about
+`traffic_env`, the unused `single` key in `stations.json` and
+`TrotroService(corridor=False)`. Tidy those only alongside a real change to
+those files: any edit blocks resuming a paused training run and re-runs every
+cached audit case.
 
 The policy/runtime is Python + SUMO (`ai/corridor_env.py`,
 `ai/corridor_controller.py`, `scripts/corridor_runtime.py`); the three shipped
@@ -68,23 +83,10 @@ reward was **unbounded** (gridlock-trap) → bounded + clipped. Then we built a
 flip) and **removed the ambulance-priority feature** entirely (it was a
 hard-coded override, not learned — removing it makes the AI's results honest).
 
-## Historical single-junction architecture (retained reference)
-- `ai/traffic_env.py` — SUMO env. **STATE_SIZE=41**, **ACTION_SIZE=5**
-  (HOLD / NS_THROUGH / NS_LEFT / EW_THROUGH / EW_LEFT — protected-left, no
-  all-green). Bounded/clipped reward. `expert_action()` = sustained-green
-  protected-left warm-start.
-- `ai/dqn_agent.py` — Double-DQN (41→256→256→5), `greedy_action()`, ε-greedy.
-- `scripts/train_agent.py` — training. Rotation = continuous_day ×2 + morning +
-  evening + weekend. **Maximin best-model selection** (saves on the *worst*
-  per-scenario relative wait, baselines floored 60s, ε-gated ≤0.10).
-- `scripts/run_baseline.py` — fixed-timer baselines. The realistic benchmark is
-  the **"protected" preset** (protected-left 4-phase: NS 40/15, EW 25/10) —
-  NOTE: it's API-only (`run_simulation(preset="protected")`, used by
-  `_per_scenario_baselines.py`); the CLI exposes only `--tuned`/`--scenario`.
-- `scripts/_per_scenario_baselines.py` → `data/scenario_baselines.csv` (the
-  per-scenario "naive timer to beat", used for grading).
-- `scripts/visualizer_server.py` — the single-junction SUMO↔Godot bridge;
-  removed 18 Nov 2026. The live bridge is `scripts/corridor_visualizer_server.py`.
+## Architecture notes and visualizer history
+- `ai/dqn_agent.py` — Double-DQN (46→256→256→5 per corridor junction),
+  `greedy_action()`, ε-greedy. The live bridge is
+  `scripts/corridor_visualizer_server.py`.
 - Launcher gotcha (PR #21–#22): the Flask dashboard is local **HTTP**; Osborn's
   default browser is Safari with **HTTPS-Only on**, which refuses http:// URLs
   (and resolves localhost→::1 while Flask binds IPv4). So `ServerManager.gd`
@@ -98,11 +100,9 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   matches the single junction: dual signal heads + stretched/widened junctions
   (PR #8), day/night + weather + clouds (PR #10), street lights + utility poles +
   pole sensors (PR #11), lengthened road arms (PR #12), and a **zoned township**
-  (PR #13) — `EnvironmentBuilder._build_corridor` (gated by its `corridor_mode`
-  export) lays themed districts (homes / offices / industrial / schools /
-  hospital / market + a new `_place_airport`) across the flanking blocks, with
-  `ResidentialTrafficManager` corridor-mode ambient cars on the south suburb's
-  street grid. A free-fly **drone** (press **H**: mouse-look + WASD + Space/Ctrl
+  (PR #13) — then `EnvironmentBuilder._build_corridor` (since replaced by
+  `CityDistrictBuilder`) laid themed districts across the flanking blocks, with
+  `ResidentialTrafficManager` ambient cars on the south suburb's street grid. A free-fly **drone** (press **H**: mouse-look + WASD + Space/Ctrl
   + Shift boost — a small **DJI-style quadcopter** via `DroneController`),
   roadside concrete gutters, and utility poles were added (PR #14; the drone was
   reworked from a helicopter to the small quad in PR #15; sensors mount on the
@@ -135,7 +135,7 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   compact folding consumer quad: slate fuselage, top battery, staggered front/rear arms,
   short feet and a single-sided 3-axis gimbal. The `animate_flight` API is unchanged, and the
   `RotorBlur` name stays because `validate_drone.gd` skips it in the envelope check.
-  **PR #23**: the corridor overview panel (UI.gd) shows per-approach N/E/S/W
+  **PR #23** (in `UI.gd`, since replaced by `CorridorHUD.gd` and removed): the corridor overview panel showed per-approach N/E/S/W
   queue mini-bars per junction (severity-colored, wait tooltips) — fed from the
   per-approach `queues`/`wait_times` the server always sent. **PR #24** added a
   green-wave strip (J0—J1—J2 phase dots; links glow when adjacent greens align),
@@ -149,12 +149,12 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   (165df1c) which failed by using client *arrival* times — don't retry that.
   Launcher now defaults to **1.5× sim speed** (`ServerManager.DEFAULT_SIM_SPEED`;
   real-time reads slow on the compressed roads); SnapClock auto-adapts to any
-  `--speed`. **PR #26**: procedural **traffic soundscape** (`TrafficAudio.gd`,
-  auto-attached by VehicleManager in both scenes — 10 doppler-tracked engine
+  `--speed`. **PR #26** (engine loops later removed; see Sound below): procedural
+  **traffic soundscape** (`TrafficAudio.gd`, auto-attached by VehicleManager — 10 doppler-tracked engine
   emitters pitch-following SUMO speeds w/ petrol + trotro-diesel voices,
   congestion-driven stochastic horns, moving-traffic wash bed; drone buzz
   lowered to −16 dB beneath it).
-  **PR #19** added brand **billboards** (`BillboardBuilder` — Ghanaian brands +
+  **PR #19** (boards and brands since replaced; see "Filling stations and billboards") added brand **billboards** (`BillboardBuilder` — Ghanaian brands +
   Valiborn, emissive/night-glow, road-facing; a sign near a junction sits on the
   cross-street, so place them between junctions), **rebuilt the airport** (KOTOKA
   terminal + tower/beacon + hangar + jets, all clear of the runway), **rebuilt
@@ -162,12 +162,11 @@ hard-coded override, not learned — removing it makes the AI's results honest).
   hospital blocks **keep-clear zones** (generic corridor frontage now skips any
   registered exclusion zone — see `_place_corridor_building`) so they hold a car
   park + trees / a hospital campus + GOIL gas station instead of clutter, and put
-  **utility poles on ONE curb** only. **Gotchas:** (1) the corridor junction Z anchors + road-segment +
-  arm lengths are TRIPLICATED across `CorridorBuilder` / `VehicleManager` /
-  `PedestrianManager` — change in lockstep or vehicles/pedestrians drift off the
-  lanes; (2) the south-suburb street grid is duplicated in
-  `EnvironmentBuilder._corridor_residential` and `ResidentialTrafficManager.
-  _configure_corridor` — keep their coords matched or cars drive off the asphalt.
+  **utility poles on ONE curb** only. **Gotchas:** (1) junction anchors and road
+  geometry now come only from `CorridorGeometry.gd`/`TrafficLayout.gd` (the old
+  triplicated constants are gone); (2) the south-suburb street grid is duplicated in
+  `EnvironmentBuilder._corridor_residential` and `ResidentialTrafficManager.NODES`
+  (`GRID_OFFSET`) — keep their coords matched or cars drive off the asphalt.
   (No Godot automation here — parse-check with `Godot --headless --check-only
   --script` + a headless scene-load, then verify visually.)
 
@@ -191,16 +190,15 @@ Keys 1/2/3 focus junctions, 0 overview, H drone; flight retains its speed keys.
 No SUMO network, route, observation or checkpoint changes were made for this
 migration. Full details and limitations: `docs/streetscape.md`.
 
-## Scenarios (`simulation/scenarios/`)
-`continuous_day` (the centerpiece — quiet→N-heavy morning→lull→S-heavy
-evening→quiet, built by `scripts/build_continuous_day.py`), `morning_rush`
-(1901/hr N-heavy), `evening_rush` (2350/hr S-heavy — the hardest sustained
-peak), `weekend_market` (E-heavy), `off_peak`. Heavy scenarios were
-recalibrated to solvable demand (originals in `scenarios/_pre_recal/`).
+## Scenarios
+`simulation/corridor_routes.rou.xml` (morning, S→N heavy, recalibrated ×0.65 to
+2164 veh/h by `scripts/recalibrate_corridor.py`), `corridor_routes_evening.rou.xml`
+(the N→S flip) and `corridor_routes_offpeak.rou.xml` (light); the last two are
+generated from the morning template by `scripts/build_corridor_scenarios.py`.
+Fixed-timer baselines: `data/corridor_baselines.csv` (`run_corridor_baseline.py
+--route … --label …`).
 
 ## Key facts / gotchas (don't re-learn these the hard way)
-- **The junction is asymmetric**: northbound saturates before southbound, so
-  morning (N-heavy 1901) and evening (S-heavy 2350) need different demand.
 - **All-green phases deadlock the box** — never reintroduce them.
 - **Reward must stay bounded/clipped** or heavy traffic hits the gridlock trap.
 - **SUMO occupancy is already 0–1** (checked on 1.27.1): `getLastStepOccupancy` is vehicle
@@ -214,9 +212,10 @@ recalibrated to solvable demand (originals in `scenarios/_pre_recal/`).
   audited cases. Never swap corridor models on one training run; train several and choose by
   the supervised audited cases + seeded runs.
 - **TSH-1 sensor interface** (Nov 2026): `docs/tsh1-sensor-interface.md` has the arm-frame
-  schema, the slot map and the sensor-range results. The adapter is `ai/tsh1_interface.py`
-  (single junction), checked by `scripts/validate_tsh1_interface.py`.
-  `ai/tsh1_corridor.py` now provides the 46-slot corridor receiver, ideal emulator
+  schema and the single-junction study behind it. `ai/tsh1_interface.py` now holds only the
+  shared frame checks (`validate_frames`) and `LaneSpeedBlend`; `ai/tsh1_schema.py` the corridor
+  scales, which `scripts/validate_deployment_contracts.py` checks against `corridor_env.py`.
+  `ai/tsh1_corridor.py` provides the 46-slot corridor receiver, ideal emulator
   and wire-only supervisor API; `scripts/validate_tsh1_corridor.py` checks every
   second. Simulator exit occupancy/turn intent are labelled oracles and rejected
   by physical-input defaults. Exact simulator round trips do not prove hardware
@@ -243,27 +242,12 @@ recalibrated to solvable demand (originals in `scenarios/_pre_recal/`).
   occupancy still overrides conflicting movements; protected-left right turns
   remain red.
 - **No emergency/ambulance feature anywhere** (removed 2026-06-13).
-- **`simulation/intersection.net.xml` is gitignored** — a fresh clone must generate it with
-  `python scripts/build_network.py`. That script passes `simulation/connections.con.xml`
-  (inner lane = left + u-turn only) so the junction has the 20 signal links `PHASE_SIGNALS`
-  expects; without it netconvert makes 24 and SUMO dies with "Mismatching phase size in tls 'J0'".
+- **Don't rebuild `simulation/corridor.net.xml` casually.** `build_network.py` now needs an
+  explicit `--corridor`; model bundles and the TSH-1 lane map pin the file's sha256.
 - The Godot launcher (`ServerManager.gd`) uses `<repo>/.venv/bin/python3` when it exists, then
   the pyenv/Homebrew/system Pythons.
-- The continuous-day model alone **gridlocks a sustained 2-hr evening rush**
-  (only saw brief peaks) → that's why training also includes constant
-  morning/evening (the "v4" hybrid rotation).
-- Models live in `ai/best_model.pth` (deployable) + `ai/trained_model.pth`.
-  Backups: `ai/_v1_shipped_5eff94f/` (the merged shipped model),
-  `ai/_v3_day_only/` (pure continuous-day). Checkpoints/logs are gitignored.
-
-## Current deployable model (v4 — SHIPPED 2026-06-13)
-`ai/best_model.pth` is the hardened continuous-day model (41-dim, protected-left).
-**Official greedy eval (full 7200s) beats the protected fixed timer 5/5:**
-continuous_day 19.5s (−59%), morning 27.5s (−85%), evening 239s (−44%),
-weekend 13.9s (−98%), off_peak 9.1s (−36%). The hybrid rotation + maximin
-selection fixed v3's evening gridlock (1084s → 239s greedy). Committed on
-branch `feat/emergency-removal-continuous-day`. Re-run anytime with
-`python scripts/_eval_best.py`.
+- Deployable models are `ai/checkpoints/corridor/best_J{0,1,2}.pth` (force-tracked, with a
+  manifest); other checkpoints and logs are gitignored.
 
 ## Corridor (3-junction, `ai/corridor_env.py`) — TRAINED + ROTATION-HARDENED (PR #9, #20)
 Brought in line 2026-06-13 (protected-left 5 actions, emergency removed,
@@ -296,15 +280,14 @@ was the flagship; the corridor is now the only product.)
 Default branch `main`; flagship merged via PR #1 (`5eff94f`); v4 (emergency
 removal + continuous-day + corridor modernization) merged via PR #2 (`dc5e72a`).
 Commit messages end with `Co-Authored-By: Claude ...`. Don't commit model
-`.pth` files mid-retrain (best_model.pth is written live during training).
+`.pth` files mid-retrain (training writes checkpoints live). The local tag
+`single-junction-archive` holds the removed single junction; push it with
+`git push origin single-junction-archive` to keep it on GitHub.
 
 ## Queued / TODO
 - Corridor full revival — **DONE** (Phases 0–4 + visualizer): trained, official
   greedy eval corridor 13.6s vs 143.1s baseline (−90.5%), models shipped (PR #9).
   Optional follow-ups: evening/off-peak corridor scenarios for richer rotation.
-- `metrics_logger.py` unused emergency tracking — **DONE** (PR #16): removed
-  `EMERGENCY_TYPE` / `emergency_log` / `_track_emergency_vehicles` + the dead
-  `run_baseline.py` emergency report block; all call sites updated.
 
 ## Compact corridor town (16 November 2026)
 `CityDistrictBuilder.gd` fills a 368 × 1000 m developed strip around the three
@@ -378,8 +361,8 @@ untouched. Full notes: the last section of `docs/streetscape.md`.
   (5) The decorative ambient walkers the metric migration disabled were removed
   on 17 Nov 2026 with the old compressed-mapping constants; PedestrianManager
   draws only SUMO pedestrians and `validate_street_details.gd` checks that.
-- `tools/preview_views.gd` renders named camera views of either scene in one
-  launch: `-- corridor /abs/out 13 0 "name=px,py,pz>lx,ly,lz@fov" ...`.
+- `tools/preview_views.gd` renders named camera views of the corridor in one
+  launch: `-- /abs/out 13 0 "name=px,py,pz>lx,ly,lz@fov" ...`.
 
 ## Night, paved districts, lamps and sound (16 November 2026, later pass)
 Details in the last section of `docs/streetscape.md`.

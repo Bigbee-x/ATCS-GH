@@ -701,7 +701,7 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                     # Pedestrians (all junctions)
                     "pedestrians": _collect_pedestrian_data(),
 
-                    # J0 mirrored at the top level for flat readers (the analytics page's live tab)
+                    # J0 mirrored at the top level for flat readers (AudioManager reads queues)
                     "queues": junction_states["J0"]["queues"],
                     "wait_times": junction_states["J0"]["wait_times"],
                     "ai_decision": junction_states["J0"]["ai_decision"],

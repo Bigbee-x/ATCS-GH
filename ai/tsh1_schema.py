@@ -1,15 +1,9 @@
-"""Single-junction observation ABI, usable without SUMO or TraCI installed.
+"""Normalisation scales of the corridor's 46-value observation, without SUMO or TraCI.
 
-The conformance test compares these constants against TrafficEnv before a
-hardware adapter or checkpoint is accepted. Corridor policies use a different
-46-value ABI and must not consume this 41-value vector.
+ai/tsh1_corridor.py divides received measurements by these to rebuild the
+state CorridorEnv makes. scripts/validate_deployment_contracts.py checks that
+they still equal the constants in ai/corridor_env.py.
 """
-TL_ID = 'J0'
-INCOMING_EDGES = ['ACH_N2J','ACH_S2J','AGG_E2J','GUG_W2J']
-INCOMING_LANES = [f'{edge}_{lane}' for edge in INCOMING_EDGES for lane in (1,2)]
-WALKING_AREAS = [f':J0_w{i}' for i in range(4)]
-NUM_PHASES = 8
-STATE_SIZE = 41
 MAX_QUEUE_LANE = 75.0
 MAX_SPEED = 13.89
 MAX_WAIT = 1200.0

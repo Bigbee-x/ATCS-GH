@@ -77,7 +77,7 @@ class TelemetryTests(unittest.TestCase):
             self.assertEqual(data["session_id"], record["session_id"])
             self.assertEqual(response.headers["Cache-Control"], "no-store")
             self.assertEqual(client.get("/").status_code, 200)
-            self.assertEqual(client.get("/analytics").status_code, 200)
+            self.assertEqual(client.get("/analytics").status_code, 404)
 
 
 async def validate_live():

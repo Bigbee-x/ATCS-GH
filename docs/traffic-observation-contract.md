@@ -1,8 +1,8 @@
 # Traffic intelligence and visual independence
 
 The active TrafIQ product is the N6 corridor: J0 Achimota, J1 Asylum Down and
-J2 Nima. The single-junction visualizer was removed; its AI research code and
-checkpoints are retained for reproducing historical results only.
+J2 Nima. The single-junction scene, environment, models and scripts were
+removed on 18 November 2026; the `single-junction-archive` git tag keeps them.
 
 ## The boundary
 

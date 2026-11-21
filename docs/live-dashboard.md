@@ -1,6 +1,6 @@
 # Live traffic dashboard
 
-Open `http://127.0.0.1:5050/` after starting a simulation from Godot. The dashboard follows the latest running traffic server for this project. Training and evaluation CSV reports remain at `/analytics` and are not used to populate live metrics.
+Open `http://127.0.0.1:5050/` after starting a simulation from Godot. The dashboard follows the latest running traffic server for this project. The old single-junction training and evaluation reports page (`/analytics`) was removed on 18 November 2026.
 
 The dashboard uses the same WebSocket packets as the 3D viewer. The corridor server publishes measured telemetry after each SUMO step, including a session ID, run ID, simulation timestamp and source. The display does not generate sample traffic, estimate missing counts, or substitute historical benchmark scores.
 

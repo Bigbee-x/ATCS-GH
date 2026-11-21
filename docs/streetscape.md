@@ -11,8 +11,9 @@ models or SUMO network inputs.
 > `scripts/visualizer_server.py` and `validate_metric_single.gd`), along with
 > its street-level walking mode. Remarks below about the single junction record
 > earlier passes; every command in this document now runs on the corridor and
-> the tools no longer take a scene argument. The single-junction AI research
-> code and models remain in `ai/` and `scripts/`.
+> the tools no longer take a scene argument. The single-junction environment,
+> models, scripts, network inputs and data followed the same day; the
+> `single-junction-archive` git tag keeps all of it.
 
 ## Metric roads — 15 November 2026
 
