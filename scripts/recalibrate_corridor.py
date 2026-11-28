@@ -4,8 +4,7 @@ Recalibrate the corridor morning-rush demand to a solvable cliff (Phase 2).
 
 Why: at full demand (~3330 veh/hr) the protected-left fixed-timer baseline
 gridlocks J0 (998s wait, queue ~195) — it grades ANY controller against an
-over-capacity target. Mirroring scripts/recalibrate_scenarios.py for the single
-junction, we scale every vehsPerHour flow by a factor to the point where the
+over-capacity target. As was done for the retired single junction, we scale every vehsPerHour flow by a factor to the point where the
 fixed timer is still visibly pressured (a real, honest win to beat) yet the
 corridor is physically solvable by an adaptive controller. Pedestrian
 personFlows (perHour) are left unchanged — they are not the over-capacity driver.
