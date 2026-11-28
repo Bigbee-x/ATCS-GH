@@ -13,7 +13,14 @@ func _run() -> void:
 	check(Lamp.demand(21, 0, 0.3) == 1, "Night lamps off")
 	check(Lamp.demand(12, 1, 1) > 0.5, "Rain does not activate lighting")
 	var path := "/private/tmp/crossing-replay-corridor.json"
-	var packets: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	# The replay comes from scripts/validate_crossing_safety.py --output /private/tmp/crossing-replay.
+	# Fail fast when it is missing: a null here used to kill the coroutine and leave Godot running.
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not parsed is Array:
+		push_error("Crossing replay missing or unreadable: run scripts/validate_crossing_safety.py --output /private/tmp/crossing-replay")
+		quit(1)
+		return
+	var packets: Array = parsed
 	var stop_checks := 0
 	var crossing_checks := 0
 	var overlaps := 0

@@ -9,7 +9,131 @@ are compatibility contracts, not display branding.
 > is gone from the repository (see below). The July history and benchmark
 > sections below are retained reference; current corridor deployment reports
 > and the active-scope section take precedence. Keep this brief and `README.md`
-> in sync when scope or architecture changes.
+> in sync when scope or architecture changes. **Latest control work (26 Nov):**
+> the "Corrected runtime, communication and coordinated control" section below
+> and `docs/corridor-coordination.md` supersede older control findings
+> (its section 12, later on 26 Nov: box-timer fix and the leading-interval study;
+> section 13, 26-28 Nov: vehicles stranded in the junction box).
+
+## Corrected runtime, communication and coordinated control (26 November 2026)
+
+Full report: `docs/corridor-coordination.md`; working log:
+`docs/corridor-coordination-progress.md`; evidence:
+`logs/corridor-coordination-20261125/` (gitignored). Nothing committed or installed.
+
+- **Root causes (traced, not the network):** morning 20261121 min-gap event =
+  `CrossingSafety` cut a permissive right turn `g → r` when a walker entered its
+  own WALK crossing (car 0.67 m from the line at 7.7 m/s); evening 20261121 =
+  supervisor ageing rule (90 s) chops every green to minimum under saturation.
+- **Runtime corrections, default for every controller** (`crossing_safety.py`):
+  `mode="hold_release"` (an open link is never cut to red; walkers hold only the
+  *release* of a conflicting movement; open turns yield as `g`), no phantom
+  yellow (the env's yellow strings mark red through links yellow after a
+  protected left; a link shows yellow only after green), and `box_clearance_s=3`
+  (a release, including WALK, waits while a conflicting vehicle is in the box;
+  conflict matrix from net.xml `<request foes>`, link 0 is the rightmost bit),
+  counted **per release** (`box_timer="per_release"`, later 26 Nov: the check
+  runs last and an interrupted release restarts its 3 s cap; `runtime_v3` had a
+  stale count that let some later releases skip the check).
+  Benchmark label for the current runtime: `runtime_v5`. Exact parity:
+  `--box-timer legacy_stale` = `runtime_v3` (the label of the 26 Nov results);
+  `--clearance-mode legacy_abrupt_red --box-clearance 0` = pre-25-Nov results.
+- **Leading pedestrian interval** (`scripts/leading_interval.py`,
+  `--leading-interval 4` = `runtime_v6`; selectable, **not default**): 13
+  controllers × 49 seen cases, pedestrian collision events −39 %, but 5–18 %
+  more stopped vehicles for every adaptive controller and two traced J1
+  junction collisions (a westbound left-turner delayed by the head start is
+  stranded in the box; the 3 s box cap then releases a conflicting movement into
+  it). Failed declared criteria 3 and 4, so no holdout was opened.
+- **Stranded vehicles** (section 13; selectable, **not default**):
+  `--box-hold clearing` (`runtime_v7c`: after the 3 s cap a release keeps
+  waiting, up to 12 s, while a conflicting vehicle is still inside, unless its
+  exit is blocked) removed 99.8 % of releases into an occupied box and all 4
+  junction collisions, with pedestrian collisions -6.8 %. It failed the declared
+  gates: shipped DQN +3.8 % stopped under stress, and worst pedestrian waits
+  +15-23 s, because its WALK test also waits for vehicles already past the
+  crosswalk. `--protected-arrows` (`runtime_v7a`) cut shipped stopped vehicles
+  by up to 24 % but raised pedestrian waiting 1.6-1.9×. No holdout was opened.
+  Every report now has `box_releases_occupied` (measurement only).
+  `--box-hold geometric` (`runtime_v7d`, section 14: hold only for vehicles not
+  yet past the conflict zone, computed from net.xml) also removed all 4 junction
+  collisions (pedestrian collisions -6.4 %), but failed the same gates (shipped
+  DQN +3.9-5.9 %; worst pedestrian wait +17 %). It is selectable, not default.
+  **Known perception gap (every runtime):** the guard sees vehicles only on
+  internal lanes, so a vehicle whose front has left the junction while its rear
+  is still over the exit crosswalk is invisible. `--exit-tails` (`runtime_v8`,
+  section 15) closes it: releases onto an exiting vehicle -96 %. In SUMO it
+  raised pedestrian collisions by 8 %, because WALK delays let same-phase
+  turners get ahead of walkers. It failed the gates and is selectable, not
+  default. Lesson: the leading interval (turners after walkers) cut pedestrian
+  collisions; delaying walkers raised them. Control the walker/turner order
+  explicitly in any further timing change.
+- **1 s leading interval** (section 16): `runtime_v9` (exit tails + 1 s) and
+  `runtime_v9n` (1 s alone) both cut pedestrian collisions about 30 %
+  (2,281 → 1,602), and no turn ever opened before its walkers. Pressure TSH-1
+  costs only +1-3 %, but the shipped DQN costs +4-9 %, so both failed C4. No
+  holdout was opened. Every guard change so far fails on the shipped DQN
+  (trained without the guard).
+- **Promotion study** (section 17): pressure TSH-1 + 1 s interval against
+  shipped/fixed on runtime_v5, using the M3 gates and a fresh frozen holdout
+  (`holdout_promotion_20261128`, now **opened**).
+  - It passes every gate on the 15 standard cases: 0.863× shipped, pedestrian
+    collisions 24 vs 43.
+  - It fails stress: 3 morning heavy-pedestrian cases are above the fixed
+    timer, 1 boarding case is above shipped, and waiting pedestrians are
+    1.102× shipped. An independent audit confirms the verdict; shipped itself
+    loses to fixed in all 10 heavy-pedestrian stress cases.
+  - **The user decided (28 Nov) to keep the M3 gates unchanged**, including the
+    per-case fixed-timer gate. Do not propose loosening them. A replacement
+    must win those cases, on a newly reserved holdout.
+  - **Shipped models retained.** The heavy-pedestrian failure belongs to the
+    controller: it is the same without the interval.
+- **Supervisor:** `supervisor="shipped"` stays default; `"bounded_service"` is an
+  experimental revision (mixed: better on average, regresses some cases).
+- **New controllers (selectable, not default):** `ai/pressure_controller.py`
+  (capacity-aware pressure with shared-lane backlog credit, gap-out, bounded
+  fairness) and `CoordinationLayer` with `ai/neighbour_messages.py` (schema
+  `trafiq/neighbour-junction/1`, 1 Hz, latency floor 1 s, deterministic broker,
+  fault profiles ideal/delayed/lossy/outage) and `ai/corridor_sensing.py`
+  (`ideal` oracle, `tsh1_200m`, `tsh1_degraded`; assumed noise). Use
+  `diagnose_corridor.py --controller pressure|coordinated --sensing --comm-profile`
+  or the live server's `--controller`. The HUD labels their reasons and shows
+  neighbour freshness.
+- **Results (frozen, untouched holdouts):** pressure with TSH-1 200 m sensing beat
+  shipped in all 15 holdout cases (0.788× [0.720, 0.847]) and fixed (0.482×), but
+  failed declared gates (pedestrian collision events 36 vs 35; 4 morning
+  heavy-pedestrian stress cases not beating fixed; on the second holdout one case
+  1.039× shipped). **Communication made no measurable difference** (paired ratios
+  0.994–1.013, all CIs include 1); faults did no harm. **Shipped models retained.**
+- **M4 cooperative learning** (`ai/cooperative_policy.py`,
+  `scripts/train_cooperative.py`, bundles in
+  `ai/checkpoints/corridor/_cooperative_20261126/`): behaviour cloning alone was
+  catastrophic in closed loop; fine-tuned policies were worse than the rule they
+  imitated (1.07–1.11×) and the neighbour-aware arm was worse than its matched
+  local control (1.042× [1.013, 1.071]). Not promoted.
+- **Evaluation tools:** `scripts/benchmark_corridor.py` (ledger suites,
+  semantic-input cache, bootstrap CIs, gates, holdout freeze),
+  `scripts/report_coordination.py` (tables + declared gates),
+  `scripts/build_seed_ledger.py` + `docs/corridor-seed-ledger.json` (every
+  reserved holdout is now **opened**; reserve a new set before any promotion
+  study; freezes pin runtime settings, holdout cases and the harness scripts, and
+  refuse while a run loads an unpinned repository module),
+  `scripts/compare_runtimes.py` (matched per-controller runtime comparison),
+  `scripts/trace_corridor.py` (read-only per-step forensics, `--expect` parity,
+  counterfactual `--switch-clearance-at`), `scripts/run_checks.py` (bounded
+  checks, error lines vs benign warnings), `scripts/workspace_manifest.py`,
+  `scripts/build_stress_scenarios.py` (`simulation/stress/`, test-only demand).
+- **Gotchas:** never edit a semantic source while a benchmark runs (subprocesses
+  load it at run time); `--check-junction-collisions` is detection only and reveals
+  pre-existing vehicle–pedestrian "crossing" collisions under every controller
+  (walkers stepping into turning vehicles already over the crossing; the
+  `demand_v2` study showed `jmCrossingGap` 3 → 10 m does not change them);
+  `validate_crossings.gd` needs
+  `/private/tmp/crossing-replay-corridor.json` from `validate_crossing_safety.py
+  --output /private/tmp/crossing-replay`; an unrelated `python -m doorman`
+  listens on 127.0.0.1:8765, so use other ports and never kill it;
+  `validate_live_dashboard.mjs` fails its reconnect counter on HEAD too
+  (pre-existing). Ollama is not installed; `scripts/analyze_run.py` skips cleanly.
 
 ## Active scope — 16 November 2026
 
@@ -39,15 +163,17 @@ one corridor launch/resume action. **The single junction was removed on
 
 Files hashed into the corridor training-resume contract
 (`train_corridor_deployment.py`) and audit fingerprints
-(`validate_corridor_candidates.py`) were deliberately **not** edited:
-`corridor_env.py`, `corridor_controller.py`, `occupancy.py`, `dqn_agent.py`,
-`corridor_runtime.py`, `crossing_safety.py`, `trotro_service.py`,
-`diagnose_corridor.py`, `train_corridor_deployment.py`, `corridor.net.xml` and
+(`validate_corridor_candidates.py`): on 25–26 Nov `crossing_safety.py`,
+`corridor_runtime.py`, `corridor_controller.py` and `diagnose_corridor.py` were
+changed for the confirmed guard defects and new selectable modes, and
+`scripts/leading_interval.py` was added to both source lists (the only change
+to `train_corridor_deployment.py`), so older paused deployment runs cannot
+resume and cached audits re-run (by design).
+Still untouched: `corridor_env.py`, `occupancy.py`, `dqn_agent.py`,
+`trotro_service.py`, `corridor.net.xml` and
 `visualizer/assets/transit/stations.json`. They keep historical comments about
 `traffic_env`, the unused `single` key in `stations.json` and
-`TrotroService(corridor=False)`. Tidy those only alongside a real change to
-those files: any edit blocks resuming a paused training run and re-runs every
-cached audit case.
+`TrotroService(corridor=False)`. Tidy those only alongside a real change.
 
 The policy/runtime is Python + SUMO (`ai/corridor_env.py`,
 `ai/corridor_controller.py`, `scripts/corridor_runtime.py`); the three shipped
@@ -58,9 +184,11 @@ Physical roads, vehicles, pedestrians, signal state and qualified sensor
 measurements remain relevant. Real occlusion belongs in the perception model,
 not an implicit dependency on a cosmetic scene edit.
 
-For new intelligence work, use `docs/corridor-next-session-prompt.md` and the
-latest deployment/review reports. Historical results below do not supersede
-known current corridor failures. Launcher checks:
+For new intelligence work, start from `docs/corridor-coordination.md` (26 Nov:
+corrected runtime, communication, benchmark and decision), then
+`docs/corridor-next-session-prompt.md` for the original brief. Historical
+results below were measured on the pre-26-Nov guard and do not supersede the
+current runtime. Launcher checks:
 `visualizer/tools/validate_corridor_launcher.gd`; preview:
 `visualizer/tools/preview_launcher.gd`. Launch waits for actual traffic data,
 keeps failures visible, supports retry/resume, and offers an optional dashboard.

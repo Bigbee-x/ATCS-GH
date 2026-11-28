@@ -65,9 +65,24 @@ from crossing_safety import CrossingSafety
 from corridor_runtime import CorridorRuntime
 from corridor_bundle import settings as policy_settings
 from live_dashboard import register_endpoint, unregister_endpoint, TELEMETRY_SCHEMA
+from pressure_controller import CoordinationLayer
 
 _transit_service = None
 _runtime = None
+# Optional experimental controllers (--controller pressure|coordinated). The
+# default remains the shipped supervised DQN; nothing changes unless selected.
+_layer = None
+
+
+def _control_snapshot(jid: str) -> dict:
+    """Decision telemetry for one junction, from whichever controller is active."""
+    if _layer is not None:
+        decision = _layer.controller.decisions.get(jid, {})
+        compact = {k: v for k, v in decision.items() if k != "movements"}
+        return {**compact, "decision_time": decision.get("sample_time"),
+                "sensing_profile": _layer.sensing.profile.name,
+                "comm_profile": _layer.broker.profile.name if _layer.broker else None}
+    return _runtime.snapshot(jid) if _runtime else {}
 _stream_metadata = {}
 _crossing_safety = CrossingSafety(traci, PROJECT_ROOT / "simulation" / "corridor.net.xml")
 
@@ -408,7 +423,7 @@ def _build_junction_packet(env: CorridorEnv, jid: str, action: int,
         **(_runtime.junction_traffic(jid) if _runtime else {}),
         "crossing_green": crossing_green,
         **_crossing_safety.snapshot(jid),
-        "control": _runtime.snapshot(jid) if _runtime and active_control_mode == SimMode.AI else {"kind": active_control_mode},
+        "control": _control_snapshot(jid) if _runtime and active_control_mode == SimMode.AI else {"kind": active_control_mode},
     }
 
 
@@ -429,8 +444,11 @@ async def _warm_up(env, states, agents, baseline_timers, seconds):
     end = env._sim_step + seconds
     while env._sim_step < end:
         actions = {}
+        layer_actions = _layer.decide(env._sim_step) if (_layer and active_control_mode == SimMode.AI) else None
         for jid in JUNCTION_IDS:
-            if active_control_mode == SimMode.AI and agents[jid] is not None:
+            if layer_actions is not None:
+                actions[jid] = layer_actions[jid]
+            elif active_control_mode == SimMode.AI and agents[jid] is not None:
                 actions[jid] = agents[jid].select_action(_runtime.policy_state(states[jid]))
             elif active_control_mode == SimMode.BASELINE:
                 actions[jid] = baseline_timers[jid].get_action(env._sim_step)
@@ -438,7 +456,7 @@ async def _warm_up(env, states, agents, baseline_timers, seconds):
                 actions[jid] = 0 if random.random() < 0.6 else random.randint(1, 4)
             else:
                 actions[jid] = ACTION_HOLD
-        if active_control_mode == SimMode.AI:
+        if active_control_mode == SimMode.AI and _layer is None:
             actions = _runtime.select_actions(actions)
         env.apply_actions(actions)
         arrived = 0
@@ -457,7 +475,10 @@ async def _warm_up(env, states, agents, baseline_timers, seconds):
 
 async def simulation_loop(mode: str, model_dir: Path, speed: float,
                           route: str | None = None, transit_enabled: bool = True,
-                          warmup: int = WARMUP_SECONDS):
+                          warmup: int = WARMUP_SECONDS, controller: str = "dqn",
+                          sensing: str = "ideal", comm: str = "ideal", leading_interval: float = 0.0,
+                          box_hold: str | None = None, protected_arrows: bool | None = None,
+                          exit_tails: bool | None = None):
     """
     Main simulation loop: run corridor SUMO, make decisions, broadcast state.
 
@@ -491,6 +512,8 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
         except (OSError, RuntimeError, KeyError, ValueError) as error:
             all_loaded = False
             print(f"[WARN] {jid}: AI unavailable: {error}")
+    if controller != "dqn":
+        all_loaded = True   # the pressure controllers need no trained models
     if mode == SimMode.AI and not all_loaded:
         print("[WARN] AI unavailable — using the fixed-timer baseline")
         mode = SimMode.BASELINE
@@ -519,14 +542,24 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
         while True:
             seed = 42 + run_count * 137
             states = env.reset(seed=seed)
-            global _transit_service, _crossing_safety, _runtime
+            global _transit_service, _crossing_safety, _runtime, _layer
             _runtime = CorridorRuntime(env, transit_enabled=transit_enabled,
-                                       graded_exit_capacity=policy_config['graded_exit_capacity'])
+                                       graded_exit_capacity=policy_config['graded_exit_capacity'],
+                                       supervise=controller == "dqn", leading_interval_s=leading_interval,
+                                       box_hold=box_hold, protected_arrows=protected_arrows, exit_tails=exit_tails)
             _transit_service = _runtime.transit
             _crossing_safety = _runtime.clearance
             run_count += 1
-            _stream_metadata.update(run=run_count, seed=seed,
+            _stream_metadata.update(run=run_count, seed=seed, controller=controller,
                                     run_id=f"{_stream_metadata.get('session_id', 'local')}:{run_count}")
+            _layer = None
+            if controller != "dqn":
+                _layer = CoordinationLayer(env, JUNCTIONS, coordinated=controller == "coordinated",
+                                           sensing=sensing, comm=comm, seed=seed,
+                                           session=_stream_metadata["run_id"],
+                                           clearance=_runtime.clearance, transit=_runtime.transit)
+                _runtime.tick_hooks.append(lambda: _layer.tick(traci, traci.simulation.getTime()))
+                _layer.tick(traci, traci.simulation.getTime())
             print(f"\n[SIM] Run #{run_count} started (seed={seed})")
             if warmup > 0:
                 # Clients keep the last picture until the filled run is ready.
@@ -575,6 +608,8 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                 # ── Determine actions ──────────────────────────────────────
                 actions = {}
                 manual_junctions = set()
+                layer_actions = (_layer.decide(env._sim_step)
+                                 if _layer is not None and active_control_mode == SimMode.AI else None)
 
                 for jid in JUNCTION_IDS:
                     if (pending_override is not None
@@ -591,6 +626,8 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                         manual_junctions.add(jid)
                         print(f"[SIM] {jid} override: {override['approach']} "
                               f"-> {ACTION_NAMES[action]}")
+                    elif layer_actions is not None:
+                        actions[jid] = layer_actions[jid]
                     elif active_control_mode == SimMode.AI and agents[jid] is not None:
                         # Protected-left action space — no sanitizing needed.
                         actions[jid] = agents[jid].select_action(_runtime.policy_state(states[jid]))
@@ -604,8 +641,12 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                     else:
                         actions[jid] = ACTION_HOLD
 
-                if active_control_mode == SimMode.AI:
+                if active_control_mode == SimMode.AI and _layer is None:
                     actions = _runtime.select_actions(actions, locked=manual_junctions)
+                elif _layer is not None:
+                    for jid in manual_junctions:
+                        _layer.controller.decisions[jid]["reason"] = "manual_override"
+                        _layer.controller.decisions[jid]["applied_action"] = actions[jid]
                 env.apply_actions(actions)
 
                 # ── Step SUMO one second at a time, broadcasting ───────────
@@ -630,7 +671,7 @@ async def simulation_loop(mode: str, model_dir: Path, speed: float,
                             "in_yellow": env._jstate[jid].in_yellow,
                             **_runtime.junction_traffic(jid),
                             **_crossing_safety.snapshot(jid),
-                            "control": _runtime.snapshot(jid) if active_control_mode == SimMode.AI else {"kind": active_control_mode},
+                            "control": _control_snapshot(jid) if active_control_mode == SimMode.AI else {"kind": active_control_mode},
                         } for jid in JUNCTION_IDS},
                         "transit": _transit_service.snapshot(),
                         "traffic_metrics": _runtime.traffic_metrics(env.total_arrived + block_arrived),
@@ -787,7 +828,9 @@ async def main(args):
                                 source="SUMO / TraCI", simulation_speed=args.speed)
         try:
             await simulation_loop(mode, model_dir, args.speed, args.route, not args.no_transit,
-                                  max(args.warmup, 0))
+                                  max(args.warmup, 0), args.controller, args.sensing, args.comm_profile,
+                                  max(args.leading_interval, 0.0), args.box_hold, args.protected_arrows,
+                                  args.exit_tails)
         finally:
             unregister_endpoint(endpoint)
 
@@ -829,6 +872,23 @@ if __name__ == "__main__":
     )
 
     parser.add_argument("--no-transit", action="store_true", help="Disable visualizer trotro stops and riders for benchmark-equivalent demand")
+    parser.add_argument("--controller", choices=["dqn", "pressure", "coordinated"], default="dqn",
+                        help="AI-mode controller: shipped supervised DQN (default) or the experimental "
+                             "capacity-aware pressure controller, without or with neighbour messages")
+    parser.add_argument("--sensing", choices=["ideal", "tsh1_200m", "tsh1_degraded"], default="ideal",
+                        help="Local sensing profile for --controller pressure|coordinated")
+    parser.add_argument("--comm-profile", choices=["ideal", "delayed", "lossy", "outage"], default="ideal",
+                        help="Neighbour message transport for --controller coordinated")
+    parser.add_argument("--leading-interval", type=float, default=0.0,
+                        help="Experimental leading pedestrian interval in seconds (default 0 = off)")
+    parser.add_argument("--box-hold", choices=["cap", "clearing", "geometric"], default=None,
+                        help="Experimental: 'clearing' keeps a release waiting while a vehicle still clearing "
+                             "is inside the junction (default cap)")
+    parser.add_argument("--protected-arrows", action=argparse.BooleanOptionalAction, default=None,
+                        help="Experimental: no WALK on the crossings a green left arrow turns over (default off)")
+    parser.add_argument("--exit-tails", action=argparse.BooleanOptionalAction, default=None,
+                        help="Experimental: also count vehicles whose front has left the junction but whose rear "
+                             "is still inside (default off)")
     parser.add_argument(
         "--warmup", type=int, default=WARMUP_SECONDS,
         help=f"Sim-seconds each run plays unseen before streaming, so traffic has "

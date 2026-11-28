@@ -10,8 +10,10 @@ Restart the simulator and dashboard together after updating to the new branding.
 > **Traffic intelligence for Accra.** TrafIQ now focuses on the three-junction
 > N6 corridor. Double-DQN agents and a supervisor control SUMO traffic; Godot
 > renders the city independently. The launcher opens this corridor only.
-> See [current control findings](docs/corridor-handoff-review-20261116.md) and
-> the [traffic observation contract](docs/traffic-observation-contract.md).
+> See [current control findings](docs/corridor-coordination.md) (26 Nov 2026:
+> corrected signal guard, neighbour messages, capacity-aware control and a frozen
+> holdout benchmark; the shipped models remain active) and the
+> [traffic observation contract](docs/traffic-observation-contract.md).
 >
 > *Valiborn Tech. Build Beyond.*
 
@@ -246,5 +248,9 @@ state. The retired single junction lives at the `single-junction-archive` git ta
 ## Corridor control validation (November 2026)
 
 The corridor deployment combines its trained DQN policies with live movement detectors, queue-pressure and starvation checks, downstream-capacity checks, and pedestrian clearance. Trotro boarding now uses off-road bays beyond the short inter-junction links. The live server and current evaluation share the same control runtime. See the [corridor control audit](docs/corridor-control-audit.md) for measured comparisons, limitations, and reproduction commands.
+
+### Corrected runtime, communication and coordinated control (26 November 2026)
+
+Two confirmed signal-guard defects were corrected for every controller: a permissive turn could be cut from green straight to red when a walker entered its own WALK crossing (the cause of the recorded minimum-gap event), and phantom yellows plus no all-red let conflicting movements start while the junction was still occupied. An experimental capacity-aware pressure controller and versioned neighbour messages (`trafiq/neighbour-junction/1`, with delay, loss and outage fault models) are selectable with `--controller pressure|coordinated`. On untouched holdout seeds the pressure controller with realistic 200 m sensing beat the shipped controller in every standard case but failed declared pedestrian and stress gates; communication made no measurable difference; a cooperative learning experiment did not beat the rule it started from. A later review corrected the box-clearance timer (it is now counted per release) and tested a 4-second leading pedestrian interval: it cut simulated vehicle–pedestrian collisions by 39 % but stopped 5–18 % more vehicles under every adaptive controller and caused two junction collisions, so it is selectable (`--leading-interval`) but not the default. A box hold that waits for vehicles still clearing the junction (`--box-hold clearing`) removed every recorded junction collision with little extra holding, but it exceeded the declared limits on the shipped controller's delay under stress and on worst pedestrian waits; it is selectable too, as is a geometric refinement (`--box-hold geometric`) that failed the same limits. Making the guard see vehicles whose rear is still inside the junction (`--exit-tails`) closed a blind spot, but in the simulator it raised pedestrian collisions by 8 %, so it is selectable rather than the default. A 1-second leading pedestrian interval (`--leading-interval 1`) cut simulated pedestrian collisions by about 30 % at a small cost for the pressure controller, but it slowed the shipped controller beyond the declared limits, so it is selectable too. A promotion study of the pressure controller with that interval passed every gate on a fresh standard holdout (44 % fewer pedestrian collisions than the shipped controller) but still lost to the fixed timer in some heavy-pedestrian stress cases, so the shipped models stay active. Details, evidence and reproduction: [corridor coordination report](docs/corridor-coordination.md).
 
 The redesigned live dashboard includes junction signals, measured approach queues, current vehicle waits, AI decision explanations, and CSV export. See [live dashboard data definitions and validation](docs/live-dashboard.md) for exact metric scopes and checks against SUMO.

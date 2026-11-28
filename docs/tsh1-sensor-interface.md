@@ -277,6 +277,26 @@ approved transition.
    checks reproduce all 46 inputs and supervisor decisions exactly. This
    validates the software contract, not physical sensing accuracy.
 
+## Sensing profiles for the pressure controllers — 26 November
+
+`ai/corridor_sensing.py` gives the capacity-aware and coordinated controllers a
+per-junction local view at 1 Hz (docs/corridor-coordination.md). It is a
+labelled emulation, not a radar/vision model:
+
+| Profile | Range | Movement intent | Receiving lanes | Noise | Pedestrian intent |
+|---|---|---|---|---|---|
+| `ideal` | whole lane | SUMO route (`simulator_only`) | whole lane | none | SUMO next edge |
+| `tsh1_200m` | 200 m | turn indicator within 35 m, else measured lane split | first 200 m (segment) | 2 % missed, 0.3 m/s, 1 m | split between the corner's crossings |
+| `tsh1_degraded` | 120 m | as above | first 120 m | 10 % missed, 0.6 m/s, 2 m | as above |
+
+SUMO lights turn indicators from about 50–75 m: right-turners were 100 % lit
+within 50 m and left-turners ~100 % within 25 m; lane-change indicators add
+noise beyond ~40 m. Noise and miss rates are assumptions, not TSH-1 accuracy.
+Shared 280 m links are split at the midpoint between the two heads; the
+neighbour's half arrives in `link_segments` with per-vehicle positions, so the
+upstream junction adds only what it cannot see. These profiles do not change
+the shipped DQN's 46 inputs or the `atcs-gh/tsh1-corridor-arm/1` contract above.
+
 ## Hardware in brief
 
 From the spec sheet (concept, rev A):

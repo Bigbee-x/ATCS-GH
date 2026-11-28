@@ -1,0 +1,32 @@
+{
+  "morning__spillback.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes.rou.xml",
+    "variant": "spillback",
+    "sha256": "6ca10d7534f2da70164fa51d24f40a720e4ab45e77f98032e8bf00d9660ff995"
+  },
+  "evening__spillback.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes_evening.rou.xml",
+    "variant": "spillback",
+    "sha256": "49b856b71153c9d04a4c4282c4a85bc4fca748943fcfe6e0d392998255f47b15"
+  },
+  "morning__pedestrians.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes.rou.xml",
+    "variant": "pedestrians",
+    "sha256": "f6a753d84c04598b500e5d045331b65fccf7906a9060fd878c57de42787008e1"
+  },
+  "evening__pedestrians.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes_evening.rou.xml",
+    "variant": "pedestrians",
+    "sha256": "c9f2b8ed0aac868cd7b97f2d38164f5aace35ee393a22c5b148cfd5b7fd46928"
+  },
+  "morning__boarding.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes.rou.xml",
+    "variant": "boarding",
+    "sha256": "5ced76b1449a10dca1d2723e26b7bd2c0b48c6092c383b06461577ad471498d2"
+  },
+  "evening__boarding.rou.xml": {
+    "source": "simulation/demand_v2/corridor_routes_evening.rou.xml",
+    "variant": "boarding",
+    "sha256": "d28c4688bfeb72e403c1def8008ed480c217764b7bfc018f7bb708bb83289812"
+  }
+}

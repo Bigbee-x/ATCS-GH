@@ -29,12 +29,30 @@ MAX_LEFT_GREEN = 25.0
 # either way (docs/corridor-occupancy-fix.md).
 GRADED_EXIT_CAPACITY = False
 
+# Supervisor revisions (25 Nov 2026, docs/corridor-coordination.md).
+# "shipped": the audited supervisor. Its ageing rule lets any competing movement
+#   whose oldest vehicle waited MAX_DEMAND_AGE pre-empt the current green as soon
+#   as minimum green ends. Once demand saturates every movement is "ageing", so
+#   each green is cut to the minimum and the four phases rotate (evening seed
+#   20261121: J0 greens ~12 s, ~19 % of the time in yellow).
+# "bounded_service": ageing demand still chooses the next phase and is served
+#   first, but it may pre-empt a green that is still discharging only after that
+#   green has had PROTECTED_SERVICE seconds: the matched fixed timer's planned
+#   window for the phase (diagnose_corridor fixed plan 40/15/25/10 s less the 3 s
+#   yellow, never below minimum green). Not tuned on any evaluation case.
+SUPERVISOR_MODES = ("shipped", "bounded_service")
+DEFAULT_SUPERVISOR = "shipped"
+PROTECTED_SERVICE = {NS_THROUGH: 37.0, NS_LEFT: 12.0, EW_THROUGH: 22.0, EW_LEFT: 8.0}
+
 
 class CorridorController:
-    def __init__(self, env, clearance, api=None, graded_exit_capacity=None):
+    def __init__(self, env, clearance, api=None, graded_exit_capacity=None, supervisor=None):
         self.env, self.clearance = env, clearance
         self.api = api or traci
         self.graded_exit_capacity = GRADED_EXIT_CAPACITY if graded_exit_capacity is None else bool(graded_exit_capacity)
+        self.supervisor = supervisor or DEFAULT_SUPERVISOR
+        if self.supervisor not in SUPERVISOR_MODES:
+            raise ValueError(f"Unknown supervisor mode {self.supervisor!r}")
         self.time = -1.0
         self.first_seen = {}
         self.observations = {}
@@ -170,6 +188,10 @@ class CorridorController:
                     return movements[phase]['score'] + hold
                 best = max(available,key=utility)
                 ageing = [p for p in available if p != js.phase and movements[p]['oldest'] >= MAX_DEMAND_AGE]
+                deferred = False
+                if (ageing and self.supervisor == 'bounded_service' and js.phase in available
+                        and js.phase_timer < PROTECTED_SERVICE.get(js.phase, 0.0)):
+                    ageing, deferred = [], True
                 alternatives = [p for p in available if p != js.phase]
                 max_green = MAX_LEFT_GREEN if js.phase in (NS_LEFT,EW_LEFT) else MAX_THROUGH_GREEN
                 if ageing:
@@ -187,12 +209,14 @@ class CorridorController:
                     chosen, reason = js.phase, 'maintain_green_flow'
                 else:
                     chosen = requested
+                if deferred and chosen == js.phase and reason == 'dqn':
+                    reason = 'protected_service'
             elif self.env._can_switch(jid):
                 reason = 'no_serviceable_demand'
             action = PHASE_ACTION[chosen] if chosen != js.phase else ACTION_HOLD
             actions[jid] = action
             self.decisions[jid] = {'kind':'dqn_supervised','proposed_action':proposal,'applied_action':action,
-                'reason':reason,'requested_phase':PHASE_NAMES.get(chosen,'YELLOW'),
+                'reason':reason,'requested_phase':PHASE_NAMES.get(chosen,'YELLOW'),'supervisor':self.supervisor,
                 'sample_time':self.time,'oldest_demand_seconds':round(max(m['oldest'] for m in movements.values()),1),
                 'movement_demand':{PHASE_NAMES[p]:{'vehicles':m['vehicles'],'serviceable_lanes':m['serviceable'],
                     'pedestrians':m['pedestrians'],'pressure':round(m['score'],2),'oldest_seconds':round(m['oldest'],1)} for p,m in movements.items()},

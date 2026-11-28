@@ -24,9 +24,13 @@ AUDIT = DEVELOPMENT + [('morning',997)]
 REGRESSION = [(scenario,seed) for scenario in ROUTES for seed in (20261114,20261115,20261116)]
 # The first holdout exposed a yellow-transition bug. Once used to fix runtime
 # behaviour, those cases are regression tests, not unseen promotion evidence.
-HOLDOUT = [(scenario,seed) for scenario in ROUTES for seed in (20261121,20261122,20261123)]
+# 20261121-23 were called HOLDOUT here until 25 Nov 2026; they have been
+# inspected and are regression data too. Untouched sets are reserved in
+# docs/corridor-seed-ledger.json and run with benchmark_corridor.py --freeze.
+REGRESSION_B = [(scenario,seed) for scenario in ROUTES for seed in (20261121,20261122,20261123)]
 SOURCES = ['ai/corridor_env.py','ai/corridor_controller.py','ai/occupancy.py','scripts/corridor_runtime.py',
-           'scripts/crossing_safety.py','scripts/trotro_service.py','scripts/diagnose_corridor.py',
+           'scripts/crossing_safety.py','scripts/leading_interval.py','scripts/trotro_service.py',
+           'scripts/diagnose_corridor.py',
            'visualizer/assets/transit/stations.json','simulation/corridor.net.xml','ai/dqn_agent.py']
 
 
@@ -91,7 +95,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',required=True)
     p.add_argument('--candidate',action='append',default=[],help='name=/path/to/immutable/bundle')
-    p.add_argument('--suite',choices=['development','audit','regression','holdout'],default='audit')
+    p.add_argument('--suite',choices=['development','audit','regression','regression-b','holdout'],default='audit')
     p.add_argument('--workers',type=int,default=3)
     p.add_argument('--duration',type=int,default=7200)
     p.add_argument('--graded-study',action='store_true')
@@ -107,7 +111,10 @@ def main():
         if not name.replace('-','').replace('_','').isalnum() or name in configs: p.error(f'Invalid/duplicate name {name}')
         path=Path(directory).resolve(); config=settings(path)
         configs[name]=(path,config['graded_exit_capacity'])
-    cases={'development':DEVELOPMENT,'audit':AUDIT,'regression':REGRESSION,'holdout':HOLDOUT}[args.suite]
+    if args.suite == 'holdout':
+        p.error('20261121-23 are regression data (use --suite regression-b). Untouched sets are reserved in '
+                'docs/corridor-seed-ledger.json; evaluate them with scripts/benchmark_corridor.py --freeze.')
+    cases={'development':DEVELOPMENT,'audit':AUDIT,'regression':REGRESSION,'regression-b':REGRESSION_B}[args.suite]
     jobs=[(name,path,graded,scenario,seed,output,args.duration) for name,(path,graded) in configs.items() for scenario,seed in cases]
     results={name:{} for name in configs}
     started=time.monotonic()

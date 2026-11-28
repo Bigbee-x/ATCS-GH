@@ -11,7 +11,7 @@ const T = preload("res://scripts/TrafIQTheme.gd")
 const JIDS := ["J0","J1","J2"]
 const NAMES := ["Achimota","Asylum Down","Nima / Tesano"]
 const ARMS := ["north","east","south","west"]
-const REASONS := {"dqn":"Policy decision", "balance_queue_pressure":"Balancing competing queues", "maintain_green_flow":"Keeping traffic flowing", "minimum_green":"Completing minimum green", "serve_waiting_approach":"Serving waiting traffic", "maximum_green":"Sharing green time", "empty_or_blocked_movement":"Serving an available exit", "no_serviceable_demand":"Waiting for demand or exit space", "manual_override":"Manual request applied"}
+const REASONS := {"dqn":"Policy decision", "balance_queue_pressure":"Balancing competing queues", "maintain_green_flow":"Keeping traffic flowing", "minimum_green":"Completing minimum green", "serve_waiting_approach":"Serving waiting traffic", "maximum_green":"Sharing green time", "empty_or_blocked_movement":"Serving an available exit", "no_serviceable_demand":"Waiting for demand or exit space", "manual_override":"Manual request applied", "protected_service":"Completing protected service", "hold_pressure":"Holding: queue still discharging", "gap_out":"Queue cleared; serving next demand", "pressure_override":"Serving a much larger backlog", "bounded_fairness":"Serving long-waiting traffic", "current_exhausted":"Current movement has nothing to serve", "no_demand":"Waiting for demand or exit space"}
 var selected_junction := "J0"
 var _data: Dictionary = {}
 var _history := {"J0":[],"J1":[],"J2":[]}
@@ -358,6 +358,16 @@ func _refresh_detail() -> void:
 	_detail_reason.text = REASONS.get(reason,"Fixed signal schedule" if _current_control_mode == "baseline" else "Decision reason unavailable")
 	var blocked: Array = control.get("blocked_exits",[])
 	if not blocked.is_empty(): _detail_reason.text += "\n%d blocked exits" % blocked.size()
+	# Coordinated controller only: neighbour-message freshness, never a claim of benefit.
+	var neighbours = control.get("neighbours")
+	if neighbours is Dictionary and not neighbours.is_empty():
+		var parts: Array[String] = []
+		for nid in neighbours:
+			var info: Dictionary = neighbours[nid]
+			var age = info.get("age_s")
+			parts.append("%s %s%s" % [nid, str(info.get("status","—")), "" if age == null else " %ds" % int(age)])
+		_detail_reason.text += "\nNeighbour data: " + ", ".join(parts)
+		if control.get("fallback_local", false): _detail_reason.text += " (local fallback)"
 	_detail_reason.tooltip_text = "Policy proposal: %s\nApplied action: %s" % [str(control.get("proposed_action","—")),str(junction.get("ai_decision","—"))]
 	var aspects: Array[String] = []
 	for arm in ARMS:

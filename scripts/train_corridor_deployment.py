@@ -33,7 +33,8 @@ ROUTES = ['corridor_routes.rou.xml', 'corridor_routes_evening.rou.xml', 'corrido
 
 def training_contract(args):
     sources = ['ai/corridor_env.py','ai/corridor_controller.py','ai/occupancy.py','ai/dqn_agent.py',
-               'scripts/corridor_runtime.py','scripts/crossing_safety.py','scripts/trotro_service.py',
+               'scripts/corridor_runtime.py','scripts/crossing_safety.py','scripts/leading_interval.py',
+               'scripts/trotro_service.py',
                'scripts/train_corridor_deployment.py','simulation/corridor.net.xml',
                'visualizer/assets/transit/stations.json']
     return {'sources':{p:sha256(ROOT/p) for p in sources},

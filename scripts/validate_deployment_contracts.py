@@ -47,11 +47,17 @@ class Contracts(unittest.TestCase):
         occupied=set()
         api=SimpleNamespace(simulation=SimpleNamespace(getTime=lambda:0),
             edge=SimpleNamespace(getLastStepPersonIDs=lambda edge: ['ped'] if edge in occupied else []),
+            # Empty junction box and exit lanes (the guard also scans exit lanes for
+            # vehicles whose rear is still inside, 28 Nov 2026).
+            lane=SimpleNamespace(getLastStepVehicleNumber=lambda lane: 0, getLastStepVehicleIDs=lambda lane: []),
             trafficlight=SimpleNamespace(setRedYellowGreenState=lambda *args:None))
         configs={j:c.phase_signals for j,c in JUNCTIONS.items()}
         guard=CrossingSafety(api,ROOT/'simulation/corridor.net.xml')
-        for phase in (2,5):
-            requested={j:signals[phase] for j,signals in configs.items()}
+        # Real sequences: a yellow follows its own green. Right turns that were
+        # green with the through movement keep their yellow (14 Nov fix).
+        for green,yellow in ((0,2),(3,5)):
+            guard.apply({j:signals[green] for j,signals in configs.items()})
+            requested={j:signals[yellow] for j,signals in configs.items()}
             guard.apply(requested)
             for j,links in guard.links.items():
                 for index,link in links.items():
@@ -62,6 +68,15 @@ class Contracts(unittest.TestCase):
             for j,links in guard.links.items():
                 for index,link in links.items():
                     if link['dir']=='r': self.assertEqual(guard.states[j][index],'r')
+        # 26 Nov: after a protected left the axis's through and right links were
+        # red, so its yellow must not light them (no phantom yellow).
+        for left,yellow in ((1,2),(4,5)):
+            guard.apply({j:signals[left] for j,signals in configs.items()})
+            guard.apply({j:signals[yellow] for j,signals in configs.items()})
+            for j,links in guard.links.items():
+                for index,link in links.items():
+                    if link['dir'] in ('s','r') and configs[j][left][index] not in 'Gg':
+                        self.assertEqual(guard.states[j][index],'r',(j,index,'phantom yellow'))
     def test_sensor_scales_match_corridor_env(self):
         for name in ('MAX_QUEUE_LANE','MAX_SPEED','MAX_WAIT','MAX_QUEUE','MAX_PHASE_T','MAX_PED_QUEUE'):
             self.assertEqual(getattr(tsh1_schema,name),getattr(corridor_env,name),name)

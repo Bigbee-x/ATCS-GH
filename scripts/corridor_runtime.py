@@ -3,7 +3,9 @@ from pathlib import Path
 import time
 from corridor_controller import CorridorController
 from corridor_env import JUNCTIONS, JUNCTION_IDS
-from crossing_safety import CrossingSafety
+from crossing_safety import (CrossingSafety, DEFAULT_CLEARANCE_MODE, DEFAULT_BOX_CLEARANCE_S,
+                             DEFAULT_LEADING_INTERVAL_S, DEFAULT_BOX_TIMER, DEFAULT_BOX_HOLD,
+                             DEFAULT_PROTECTED_ARROWS, DEFAULT_EXIT_TAILS)
 from trotro_service import TrotroService
 from live_dashboard import incoming_metrics
 import traci
@@ -11,15 +13,27 @@ import traci
 
 class CorridorRuntime:
     def __init__(self, env, transit_enabled=True, clearance_enabled=True,
-                 supervise=True, observe_every_second=True, stations=None, graded_exit_capacity=None):
+                 supervise=True, observe_every_second=True, stations=None, graded_exit_capacity=None,
+                 clearance_mode=None, supervisor=None, box_clearance_s=None, leading_interval_s=None,
+                 box_timer=None, box_hold=None, protected_arrows=None, exit_tails=None):
         self.env = env
-        self.clearance = CrossingSafety(traci,Path(__file__).resolve().parents[1]/'simulation/corridor.net.xml')
+        self.clearance = CrossingSafety(traci,Path(__file__).resolve().parents[1]/'simulation/corridor.net.xml',
+                                        mode=clearance_mode or DEFAULT_CLEARANCE_MODE,
+                                        box_clearance_s=DEFAULT_BOX_CLEARANCE_S if box_clearance_s is None else box_clearance_s,
+                                        leading_interval_s=DEFAULT_LEADING_INTERVAL_S if leading_interval_s is None else leading_interval_s,
+                                        box_timer=box_timer or DEFAULT_BOX_TIMER,
+                                        box_hold=box_hold or DEFAULT_BOX_HOLD,
+                                        protected_arrows=DEFAULT_PROTECTED_ARROWS if protected_arrows is None else protected_arrows,
+                                        exit_tails=DEFAULT_EXIT_TAILS if exit_tails is None else exit_tails)
         self.transit = TrotroService(traci,corridor=True,enabled=transit_enabled)
         if stations is not None and transit_enabled:
             self.transit.stations = stations
-        self.controller = CorridorController(env,self.clearance,graded_exit_capacity=graded_exit_capacity) if supervise else None
+        self.controller = CorridorController(env,self.clearance,graded_exit_capacity=graded_exit_capacity,
+                                             supervisor=supervisor) if supervise else None
         self.clearance_enabled = clearance_enabled
         self.observe_every_second = observe_every_second
+        # Per-second callbacks after physics and metrics (e.g. a CoordinationLayer).
+        self.tick_hooks = []
         self.sensor_ms = 0.0
         self.max_sensor_ms = 0.0
         self.current_wait = {}
@@ -49,6 +63,11 @@ class CorridorRuntime:
         if self.controller and self.observe_every_second:
             started = time.perf_counter()
             self.controller.observe()
+            self.sensor_ms = (time.perf_counter()-started)*1000
+            self.max_sensor_ms = max(self.max_sensor_ms,self.sensor_ms)
+        for hook in self.tick_hooks:
+            started = time.perf_counter()
+            hook()
             self.sensor_ms = (time.perf_counter()-started)*1000
             self.max_sensor_ms = max(self.max_sensor_ms,self.sensor_ms)
 

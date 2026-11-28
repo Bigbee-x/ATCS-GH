@@ -43,6 +43,14 @@ J0 default keeps legacy callers compatible; the corridor sends the selected
 junction through the backend's existing `junction` field. No policy, SUMO
 physics, network, reward, demand or checkpoint change is part of this redesign.
 
+**26 November:** the server's `--controller pressure|coordinated` modes
+(experimental; the default remains the shipped DQN) report their own reason
+codes, which the Traffic inspector labels (`gap_out`, `pressure_override`,
+`bounded_fairness`, `protected_service`, ...). In coordinated mode one extra
+line shows each neighbour's message status and age and whether the junction
+fell back to local control. It is freshness telemetry, not a performance
+claim. The theme, layout and collapsed-by-default inspectors are unchanged.
+
 Validation:
 
 - `visualizer/tools/validate_corridor_hud.gd`: fixture-based checks for real-value
