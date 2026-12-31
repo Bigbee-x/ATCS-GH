@@ -1,12 +1,6 @@
-# ATCS-GH — Adaptive Traffic Control System Ghana
+# TrafIQ
 
-> **AI traffic signals for Accra.** Double-DQN agents control the
-> Achimota/Neoplan Junction and a 3-junction stretch of the N6 Nsawam corridor
-> in a calibrated SUMO microsimulation — cutting average waits by **40–98%**
-> versus a realistic fixed-timer across every demand scenario, verified across
-> seeds. Rendered live in a fully procedural Godot 4 3D world.
->
-> *Valiborn Technologies — "Relax, it works."*
+TrafIQ (formerly ATCS-GH) is Valiborn's adaptive traffic signal research for three junctions on Accra's N6 corridor, tested in simulation only. In our November 2026 tests, it averaged 37% fewer stopped vehicles than a fixed timer across 15 standard runs, though the slowest trips lost more time. Across 30 stress runs it did no better than the timer, and far worse in some with heavy pedestrian traffic. The older results below used an earlier setup and are kept for the record.
 
 ---
 
