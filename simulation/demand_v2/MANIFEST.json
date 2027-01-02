@@ -1,0 +1,21 @@
+{
+  "version": "demand_v2",
+  "change": "car and trotro jmCrossingGap 3.0 -> 10.0 m (SUMO default)",
+  "files": {
+    "corridor_routes.rou.xml": {
+      "source_sha256": "8cb525664cc0fbdc48628ebc42653637a341ca654357d51e30cfaed0df89c846",
+      "sha256": "55bb718b13876ebbc791014e39f2a52ee1f99222dc5bf1021ecacc3b4e231d8b",
+      "replacements": 2
+    },
+    "corridor_routes_evening.rou.xml": {
+      "source_sha256": "e58e27c378a90bd092f4aabe081f6a3a9b6d3dc298a550a1bf8f131fdfacaaa3",
+      "sha256": "7cc6c4bb9649063e64c03196d6b1a19121709dc71fccfd3057fe9b9e7284711c",
+      "replacements": 2
+    },
+    "corridor_routes_offpeak.rou.xml": {
+      "source_sha256": "c9d6812f474a1b3b070ff7ce332d1f82a9e618c19bd4cb99246dbdd4c259363d",
+      "sha256": "a569c4a36d72c4744a04bb95fadc815957e79ed1e2b5f9b580c5d1855faf45a4",
+      "replacements": 2
+    }
+  }
+}

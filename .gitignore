@@ -12,9 +12,6 @@ build/
 venv/
 env/
 
-# SUMO generated files (rebuild with build_network.py)
-simulation/intersection.net.xml
-
 # macOS
 .DS_Store
 .AppleDouble
@@ -22,14 +19,6 @@ simulation/intersection.net.xml
 
 # Training artefacts — checkpoints can be large; commit selectively
 ai/checkpoints/
-ai/best_model.pth
-ai/trained_model.pth
-
-# Simulation output (generated at runtime)
-data/baseline_results.csv
-data/baseline_tuned_results.csv
-data/ai_results.csv
-data/training_log.csv
 
 # Jupyter
 .ipynb_checkpoints/
@@ -51,8 +40,6 @@ visualizer/.godot/shader_cache/
 *.gd.uid
 
 # Recalibration backups & temp scenario files (originals live in git history)
-simulation/scenarios/_pre_recal/
-simulation/scenarios/_recal_tmp/
 simulation/_pre_recal_corridor/
 simulation/*.bak
 

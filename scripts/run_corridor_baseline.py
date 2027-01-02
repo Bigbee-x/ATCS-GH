@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-ATCS-GH | Corridor Fixed-Timer Baseline
+TrafIQ | Corridor Fixed-Timer Baseline
 ═════════════════════════════════════════
 Runs the 3-junction corridor with fixed-timing signals (no AI).
 Provides the performance baseline for comparing against multi-agent DQN.
 
-All 3 junctions use the same protected-left fixed-timing plan (mirrors the
-single-junction run_baseline.py "protected" preset). All-green is banned —
+All 3 junctions use the same protected-left fixed-timing plan (the "protected"
+preset first used at the retired single junction). All-green is banned —
 permissive lefts deadlock the junction box — so through and left arrows never
 green together:
   NS through 40s → y3 → NS left 15s → y3 → EW through 25s → y3 → EW left 10s → y3
@@ -76,8 +76,8 @@ def run_baseline(gui: bool = False, offset: float = 0.0,
         cmd += ["-r", str(route)]   # override the route-file in the .sumocfg
     traci.start(cmd)
 
-    # Protected-left fixed-timing plan (mirrors run_baseline.py "protected"
-    # preset: NS 40/15, EW 25/10, 3s yellows). Through and left arrows never
+    # Protected-left fixed-timing plan (the "protected" preset: NS 40/15,
+    # EW 25/10, 3s yellows). Through and left arrows never
     # co-green; all-green (NS_ALL/EW_ALL) is banned — permissive lefts deadlock
     # the junction box. PHASE_PLAN = ordered (phase_constant, duration_seconds).
     YELLOW_DUR = 3
@@ -252,7 +252,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 65)
-    print("  ATCS-GH Corridor Baseline (Fixed Timer)")
+    print("  TrafIQ Corridor Baseline (Fixed Timer)")
     print(f"  Offset: {args.offset}s | Seeds: {args.seeds}")
     print("=" * 65)
 
