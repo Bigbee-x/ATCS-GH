@@ -1,10 +1,12 @@
-# TrafIQ — Traffic Intelligence & Coordination
+# TrafIQ
 
-Previously named ATCS-GH. The existing checkout folder can remain `ATCS-GH`;
-the launcher resolves it relative to the app. Versioned TSH-1 schema IDs,
-recorded experiment files and simulation inputs retain their original identifiers
-to preserve compatibility and validation hashes. New dashboard launches use
-`TRAFIQ_WS_PORT`; `ATCS_WS_PORT` remains a supported fallback.
+TrafIQ (formerly ATCS-GH) is Valiborn's adaptive traffic signal research for three junctions on Accra's N6 corridor, tested in simulation only. In our November 2026 tests, it averaged 37% fewer stopped vehicles than a fixed timer across 15 standard runs, though the slowest trips lost more time. Across 30 stress runs it did no better than the timer, and far worse in some with heavy pedestrian traffic. The older results below used an earlier setup and are kept for the record.
+
+The existing checkout folder can remain `ATCS-GH`; the launcher resolves it
+relative to the app. Versioned TSH-1 schema IDs, recorded experiment files and
+simulation inputs retain their original identifiers to preserve compatibility
+and validation hashes. New dashboard launches use `TRAFIQ_WS_PORT`;
+`ATCS_WS_PORT` remains a supported fallback.
 Restart the simulator and dashboard together after updating to the new branding.
 
 > **Traffic intelligence for Accra.** TrafIQ now focuses on the three-junction

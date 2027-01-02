@@ -24,11 +24,8 @@ The local project is:
 
 `/Users/osborn/Developer/ATCS-GH`
 
-A website/pitch page exists at:
-
-`/Users/osborn/Developer/ATCS-GH/docs/pitch/index.html`
-
-Treat that as a starting point to inspect, not proof that it is the current
+The old pitch page, `docs/pitch/index.html`, was removed as outdated on
+31 December 2026 and is only in git history. Don't treat it as the current
 production website. Look for the actual website repository, framework, domain,
 deployment configuration and existing routes. If the public website lives
 elsewhere, locate it from available project context or ask me for its URL/repo.
